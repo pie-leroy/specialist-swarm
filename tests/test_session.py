@@ -106,7 +106,8 @@ def test_grinch_messages_are_shown_in_full_and_saved(config, tmp_path):
         from_grinch("g2", "Deuxième passage : ça passe, à regret."),
         msg("e9", "Voici 3 idées...\nFIN_DE_RUN"), idle("e10"),
     ]])
-    state, shown = run(client, config, tmp_path, [])
+    two_rounds = dataclasses.replace(config, limits=dataclasses.replace(config.limits, max_grinch_rounds=2))
+    state, shown = run(client, two_rounds, tmp_path, [])
 
     assert state.grinch_rounds == 2 and state.stop_reason == "completed"
     assert "  | Un air fryer ? Max, passe-moi l'aspirine." in shown
@@ -168,14 +169,69 @@ def test_search_limit_interrupts(config, tmp_path):
     assert state.stop_reason.startswith("max_trend_searches") and state.searches == 2
 
 
+class FakeClock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+class SlowEvents(list):
+    """Iterating advances the fake clock, as if each event took `step` seconds to arrive."""
+
+    def __init__(self, items, clock, step):
+        super().__init__(items)
+        self.clock, self.step = clock, step
+
+    def __iter__(self):
+        for item in super().__iter__():
+            self.clock.t += self.step
+            yield item
+
+
 def test_timeout_interrupts(config, tmp_path):
-    ticks = iter([0, 0, 10_000, 10_000])
-    client = FakeSessionClient([[msg("a", "1"), msg("b", "2")]])
+    cfg = dataclasses.replace(config, limits=dataclasses.replace(config.limits, session_timeout_s=90))
+    clock = FakeClock()
+    client = FakeSessionClient([SlowEvents([msg("a", "1"), msg("b", "2"), msg("c", "3")], clock, 50)])
     state = session.run_session(
-        client, "agent_santa", "env_1", config, tmp_path,
-        input_fn=lambda p: "", print_fn=lambda s: None, clock=lambda: next(ticks),
+        client, "agent_santa", "env_1", cfg, tmp_path,
+        input_fn=lambda p: "", print_fn=lambda s: None, clock=clock,
     )
     assert state.stop_reason.startswith("session_timeout_s")
+    assert state.turns == 2  # 50 s, then 100 s > 90 s: stopped at the second event
+
+
+def test_time_spent_waiting_for_the_user_is_not_counted(config, tmp_path):
+    cfg = dataclasses.replace(config, limits=dataclasses.replace(config.limits, session_timeout_s=90))
+    clock = FakeClock()
+    client = FakeSessionClient([
+        SlowEvents([msg("a", "Bonjour"), idle("b")], clock, 10),
+        SlowEvents([msg("c", "Voici\nFIN_DE_RUN"), idle("d")], clock, 10),
+    ])
+
+    def slow_user(_prompt):
+        clock.t += 3600  # the user thinks for an hour
+        return "oui"
+
+    state = session.run_session(
+        client, "agent_santa", "env_1", cfg, tmp_path,
+        input_fn=slow_user, print_fn=lambda s: None, clock=clock,
+    )
+    assert state.stop_reason == "completed"
+
+
+def test_clock_events_report_agent_time(config, tmp_path):
+    clock = FakeClock()
+    client = FakeSessionClient([SlowEvents([msg("a", "1"), msg("b", "FIN_DE_RUN"), idle("c")], clock, 5)])
+    emitted = []
+    session.run_session(
+        client, "agent_santa", "env_1", config, tmp_path,
+        input_fn=lambda p: "", print_fn=lambda s: None, clock=clock, emit=emitted.append,
+    )
+    ticks = [e for e in emitted if e["type"] == "clock"]
+    assert [t["elapsed"] for t in ticks] == [5, 10, 15]
+    assert ticks[0]["limit"] == config.limits.session_timeout_s
 
 
 def test_duplicate_events_are_ignored(config):

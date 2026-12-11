@@ -30,6 +30,15 @@ SANTA_LIVE=1 .venv/Scripts/python.exe -m pytest tests/test_live.py   # real API:
 
 Grinch (`santa/config/prompts/grinch.md`): evaluator-optimizer loop. After Trend, Santa sends profile + candidates to the Grinch, who rules ACCEPTÉ/REJETÉ per candidate in a `<grinch_verdict>` block; Santa sends rejections back to Trend for replacements, at most `limits.max_grinch_rounds` times. The Grinch is verbose and in character on purpose: `session.RunState.handle` prints his `agent.thread_message_received` text in full (prefixed `  | `), straight from the event stream and not through Santa, and `grinch.md` keeps every round. `agent.thinking` events carry no thinking text (Managed Agents docs), so his visible "reflections" are written into his reply by the prompt. His toolset has `web_search`/`web_fetch` disabled (applied at agent creation only; `sync_agents` does not diff tools). `session.GRINCH_NAME` must equal `agents.DISPLAY_NAMES["grinch"]`.
 
+Web UI (`santa/web/`, FastAPI + SSE, single static page, local only on 127.0.0.1):
+
+```bash
+.venv/Scripts/python.exe -m santa.web --demo      # scripted conversation, no API key, no cost (default http://127.0.0.1:8765)
+.venv/Scripts/python.exe -m santa.web             # live run: agents are synced at the first "Commencer"
+```
+
+`session.run_session` takes optional `emit` (UI events) and `should_stop`; `santa/ui_events.py` maps raw API events to the small UI vocabulary documented in its docstring, and `santa/web/runner.py` runs the session in a thread and replays events after a page reload. `limits.session_timeout_s` counts seconds of agent work only (time waiting for the user is excluded) and the UI shows it as a meter; the default limits in `run.yaml` are tuned for an exchange under ~90 s (1 Grinch round, 3 searches, 3 questions), while the demo relaxes them (`demo.demo_config`) to play its scripted revision loop. The Grinch has his own card, bubble (full text) and verdict card. Agent pixel-art icons are in `santa/web/static/img/` (sources in `images/santa_agents_pixel_art/`, only santa/profiler/trend are used). Each browser tab gets its own run: the page keeps a random id in `sessionStorage` and sends it as `X-Session-Id` (`sid` query param for the SSE stream); `runner.RunRegistry` maps it to one `RunManager` (max 3 runs at once, idle ones evicted). The UI is bilingual (FR default, EN) through the FR/EN switch at the top right: texts live in `static/i18n.js`, the choice is kept in `localStorage`, `/api/start` receives `{lang}` (the demo plays its script in that language, live runs send a language-specific kickoff message to Santa; agent prompts stay French, so English replies are best effort), and changing language replays the received events to re-render the log. The demo conversation is hardcoded (always the same mother, 62): that is the script, not a prompt bug. The page must keep a strict CSP (no inline script or style) and the WCAG 2.2 AA contrast of the palette in `style.css`.
+
 Deal Desk run order (each step reads the state files written by the previous ones):
 
 ```bash
