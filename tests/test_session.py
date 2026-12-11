@@ -24,6 +24,10 @@ def from_profiler(i, t):
     return NS(type="agent.thread_message_received", id=i, content=text(t), from_agent_name="Profiler Elf")
 
 
+def from_grinch(i, t):
+    return NS(type="agent.thread_message_received", id=i, content=text(t), from_agent_name=session.GRINCH_NAME)
+
+
 class FakeSessionClient:
     """One scripted list of events per user turn."""
 
@@ -88,6 +92,43 @@ def test_full_conversation(config, tmp_path):
     assert len(events) == 10  # one line per scripted event (type-only fallback: no model_dump)
     assert json.loads((tmp_path / "result.json").read_text())["finished"] is True
     assert any("Bienvenue" in s for s in shown)
+
+
+def test_grinch_name_matches_agent_display_name():
+    from santa import agents
+    assert session.GRINCH_NAME == agents.DISPLAY_NAMES["grinch"]
+
+
+def test_grinch_messages_are_shown_in_full_and_saved(config, tmp_path):
+    monologue = "## Les grognements du Grinch\nUn air fryer ? Max, passe-moi l'aspirine.\n\n## Verdicts"
+    client = FakeSessionClient([[
+        from_grinch("g1", monologue),
+        from_grinch("g2", "Deuxième passage : ça passe, à regret."),
+        msg("e9", "Voici 3 idées...\nFIN_DE_RUN"), idle("e10"),
+    ]])
+    state, shown = run(client, config, tmp_path, [])
+
+    assert state.grinch_rounds == 2 and state.stop_reason == "completed"
+    assert "  | Un air fryer ? Max, passe-moi l'aspirine." in shown
+    assert "  |" in shown  # blank line of the monologue is kept
+    assert "  [The Grinch -> Santa]" in shown
+    saved = (tmp_path / "grinch.md").read_text(encoding="utf-8")
+    assert "## Tour 1" in saved and "Max, passe-moi l'aspirine." in saved and "## Tour 2" in saved
+    assert json.loads((tmp_path / "result.json").read_text())["grinch_rounds"] == 2
+
+
+def test_no_grinch_file_when_he_was_never_called(config, tmp_path):
+    client = FakeSessionClient([[msg("e1", "On commence ?"), idle("e2")]])
+    run(client, config, tmp_path, ["q"])
+    assert not (tmp_path / "grinch.md").exists()
+
+
+def test_grinch_round_limit_interrupts(config, tmp_path):
+    cfg = dataclasses.replace(config, limits=dataclasses.replace(config.limits, max_grinch_rounds=1))
+    client = FakeSessionClient([[from_grinch("g1", "un"), from_grinch("g2", "deux"), msg("e3", "jamais lu")]])
+    state, _ = run(client, cfg, tmp_path, [])
+    assert state.stop_reason.startswith("max_grinch_rounds")
+    assert {"type": "user.interrupt"} in client.sent
 
 
 def test_user_can_quit(config, tmp_path):

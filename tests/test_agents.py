@@ -35,16 +35,37 @@ def test_unknown_placeholder_raises(config, tmp_path):
         agents.render_prompt(config, "santa", config_dir=tmp_path)
 
 
+def test_grinch_limit_is_injected_in_prompts(config):
+    cfg = dataclasses.replace(config, limits=dataclasses.replace(config.limits, max_grinch_rounds=3))
+    assert "au plus 3 fois" in agents.render_prompt(cfg, "grinch")
+    assert "3 passages devant le Grinch" in agents.render_prompt(cfg, "santa")
+
+
+def test_grinch_prompt_demands_verbosity_and_character(config):
+    text = agents.render_prompt(config, "grinch")
+    assert "<grinch_verdict>" in text and "Grinch" in text
+    assert "l'utilisateur te lit en direct" in text
+
+
 def test_first_sync_creates_specialists_then_santa(config, tmp_path):
     client = FakeClient()
     ids = agents.sync_agents(client, config, ids_path=tmp_path / "ids.json")
     created = [c for c in client.beta.agents.calls if c[0] == "create"]
-    assert [c[1]["metadata"]["role"] for c in created] == ["profiler", "trend", "santa"]
-    assert set(ids) == {"santa", "profiler", "trend"}
-    roster = created[2][1]["multiagent"]["subagents"]["predefined_agents"]
-    assert [e["id"] for e in roster] == [ids["profiler"], ids["trend"]]
-    assert created[2][1]["multiagent"]["subagents"]["inline_agents"] == {"type": "disabled"}
+    assert [c[1]["metadata"]["role"] for c in created] == ["profiler", "trend", "grinch", "santa"]
+    assert set(ids) == {"santa", "profiler", "trend", "grinch"}
+    roster = created[3][1]["multiagent"]["subagents"]["predefined_agents"]
+    assert [e["id"] for e in roster] == [ids["profiler"], ids["trend"], ids["grinch"]]
+    assert created[3][1]["multiagent"]["subagents"]["inline_agents"] == {"type": "disabled"}
     assert json.loads((tmp_path / "ids.json").read_text()) == ids
+
+
+def test_only_the_grinch_has_web_tools_disabled(config, tmp_path):
+    client = FakeClient()
+    agents.sync_agents(client, config, ids_path=tmp_path / "ids.json")
+    by_role = {c[1]["metadata"]["role"]: c[1] for c in client.beta.agents.calls}
+    disabled = {c["name"] for c in by_role["grinch"]["tools"][0]["configs"] if not c["enabled"]}
+    assert disabled == {"web_search", "web_fetch"}
+    assert "configs" not in by_role["trend"]["tools"][0]
 
 
 def test_models_come_from_config(config, tmp_path):

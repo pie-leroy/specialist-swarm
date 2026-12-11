@@ -25,7 +25,8 @@ def raw():
 
 def test_default_config_loads():
     cfg = settings.load_config()
-    assert set(cfg.agents) == {"santa", "profiler", "trend"}
+    assert set(cfg.agents) == {"santa", "profiler", "trend", "grinch"}
+    assert cfg.limits.max_grinch_rounds >= 1
     assert cfg.num_ideas == 3
     assert cfg.limits.max_profiler_questions >= 1
 
@@ -45,10 +46,11 @@ def test_override_model_via_file(tmp_path, raw):
     assert cfg.limits.max_profiler_questions == 2
 
 
+@pytest.mark.parametrize("key", ["max_total_turns", "max_grinch_rounds"])
 @pytest.mark.parametrize("value", [0, -1, "3", 2.5, True, None])
-def test_invalid_limit_rejected(raw, value):
-    raw["limits"]["max_total_turns"] = value
-    with pytest.raises(ConfigError, match="max_total_turns"):
+def test_invalid_limit_rejected(raw, key, value):
+    raw["limits"][key] = value
+    with pytest.raises(ConfigError, match=key):
         settings.parse_config(raw)
 
 
@@ -65,7 +67,7 @@ def test_missing_key_rejected(raw):
 
 
 def test_agent_set_must_be_exact(raw):
-    raw["agents"]["grinch"] = copy.deepcopy(raw["agents"]["trend"])
+    raw["agents"]["scrooge"] = copy.deepcopy(raw["agents"]["trend"])
     with pytest.raises(ConfigError, match="exactly"):
         settings.parse_config(raw)
 

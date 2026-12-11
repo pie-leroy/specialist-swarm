@@ -1,8 +1,9 @@
-"""Create or update the three Managed Agents (Santa, Profiler, Trend) from run.yaml.
+"""Create or update the four Managed Agents (Santa, Profiler, Trend, Grinch) from run.yaml.
 
 Idempotent: ids are stored in `.santa_ids.json`; an agent whose stored
 definition already matches the config is left untouched (no version bump).
-Order matters: Profiler and Trend first, because Santa's roster references them.
+Order matters: the specialists first, because Santa's roster references them.
+The tool list is only applied at creation: changing it later needs a manual update.
 """
 
 from __future__ import annotations
@@ -17,12 +18,25 @@ from santa.settings import CONFIG_DIR, RunConfig, read_prompt
 BETA_HEADER = "managed-agents-2026-04-01"
 IDS_PATH = Path(".santa_ids.json")
 TOOLS = [{"type": "agent_toolset_20260401"}]
+# The Grinch judges from the profile and Trend's sources: no web access, so he
+# cannot burn the shared search budget and has to say what he cannot verify.
+GRINCH_TOOLS = [
+    {
+        "type": "agent_toolset_20260401",
+        "configs": [
+            {"name": "web_search", "enabled": False},
+            {"name": "web_fetch", "enabled": False},
+        ],
+    }
+]
+TOOLS_BY_AGENT = {"grinch": GRINCH_TOOLS}
 DISPLAY_NAMES = {
     "santa": "Santa (orchestrateur)",
     "profiler": "Profiler Elf",
     "trend": "Trend Hunter",
+    "grinch": "The Grinch",
 }
-SPECIALISTS = ("profiler", "trend")
+SPECIALISTS = ("profiler", "trend", "grinch")
 
 
 def render_prompt(config: RunConfig, agent_key: str, config_dir: Path = CONFIG_DIR) -> str:
@@ -30,6 +44,7 @@ def render_prompt(config: RunConfig, agent_key: str, config_dir: Path = CONFIG_D
     values = {
         "max_profiler_questions": config.limits.max_profiler_questions,
         "max_trend_searches": config.limits.max_trend_searches,
+        "max_grinch_rounds": config.limits.max_grinch_rounds,
         "num_ideas": config.num_ideas,
     }
     return Template(read_prompt(config, agent_key, config_dir)).substitute(values)
@@ -42,7 +57,7 @@ def build_specs(config: RunConfig, config_dir: Path = CONFIG_DIR) -> dict[str, d
             "name": DISPLAY_NAMES[key],
             "model": config.agents[key].model,
             "system": render_prompt(config, key, config_dir),
-            "tools": TOOLS,
+            "tools": TOOLS_BY_AGENT.get(key, TOOLS),
             "metadata": {"project": "santa-workshop", "role": key},
         }
         for key in config.agents
@@ -50,7 +65,7 @@ def build_specs(config: RunConfig, config_dir: Path = CONFIG_DIR) -> dict[str, d
 
 
 def santa_multiagent(specialist_ids: dict[str, str]) -> dict[str, Any]:
-    """Santa may only spawn the two predefined specialists (no inline agents, no workflows)."""
+    """Santa may only spawn the predefined specialists (no inline agents, no workflows)."""
     return {
         "type": "multiagent_20261001",
         "subagents": {

@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 
 CONFIG_DIR = Path(__file__).parent / "config"
 DEFAULT_CONFIG_PATH = CONFIG_DIR / "run.yaml"
-AGENT_KEYS = ("santa", "profiler", "trend")
+AGENT_KEYS = ("santa", "profiler", "trend", "grinch")
 
 
 class ConfigError(ValueError):
@@ -36,6 +36,7 @@ class Limits:
     max_profiler_questions: int
     max_total_turns: int
     max_trend_searches: int
+    max_grinch_rounds: int
     session_timeout_s: int
 
 
@@ -102,7 +103,13 @@ def parse_config(raw: Any) -> RunConfig:
     limits_raw = _section(
         raw,
         "limits",
-        {"max_profiler_questions", "max_total_turns", "max_trend_searches", "session_timeout_s"},
+        {
+            "max_profiler_questions",
+            "max_total_turns",
+            "max_trend_searches",
+            "max_grinch_rounds",
+            "session_timeout_s",
+        },
     )
     limits = Limits(**{k: _positive_int(v, f"limits.{k}") for k, v in limits_raw.items()})
 

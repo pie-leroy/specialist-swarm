@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A hackathon starter ("Option 3 - Specialist Swarm") built on Claude Managed Agents multi-agent (beta header `managed-agents-2026-04-01`). A coordinator agent ("Deal Desk Senior Partner") fans an RFP out to specialist sub-agents, each with its own custom Skill, then produces a Word proposal. The Deal Desk part is a set of standalone Python scripts run in a fixed order, with no build system, linter or tests.
 
-`docs/idea.md` (in French) is the target vision: "Santa's AI Workshop", a multi-agent gift-finding system. Iteration 1 (in progress, see the plan in `C:\Users\pleroy\.claude\plans\kind-swinging-phoenix.md`) builds only 3 agents (Santa orchestrator, Profiler, Trend) in a new `santa/` package, with a persisted, editable `santa/config/run.yaml`. The Deal Desk scripts stay untouched.
+`docs/idea.md` (in French) is the target vision: "Santa's AI Workshop", a multi-agent gift-finding system. Iteration 1 (in progress, see the plan in `C:\Users\pleroy\.claude\plans\kind-swinging-phoenix.md`) builds only 3 agents (Santa orchestrator, Profiler, Trend) in a new `santa/` package; the branch `santa-grinch-agent` adds a 4th, the Grinch critic, with a persisted, editable `santa/config/run.yaml`. The Deal Desk scripts stay untouched.
 
 ## Commands
 
@@ -16,17 +16,19 @@ pip install -r requirements.txt        # anthropic, python-dotenv
 
 API key: the user keeps it in a root `.env` under the variable name `KEY` (never read or print it). The Deal Desk scripts expect `ANTHROPIC_API_KEY` in the environment; the `santa/` package maps `KEY` to `ANTHROPIC_API_KEY` at startup.
 
-Santa workshop (`santa/` package, iteration 1: Santa + Profiler + Trend):
+Santa workshop (`santa/` package, iteration 1: Santa + Profiler + Trend, plus the Grinch on the `santa-grinch-agent` branch):
 
 ```bash
 .venv/Scripts/python.exe -m pytest -q                      # offline tests (fake client), live test skipped
 .venv/Scripts/python.exe -m pytest tests/test_session.py::test_full_conversation   # single test
 SANTA_LIVE=1 .venv/Scripts/python.exe -m pytest tests/test_live.py   # real API: creates agents, spends credits
-.venv/Scripts/python.exe -m santa.cli --sync-only          # create/update the 3 agents (ids in .santa_ids.json)
+.venv/Scripts/python.exe -m santa.cli --sync-only          # create/update the agents (ids in .santa_ids.json)
 .venv/Scripts/python.exe -m santa.cli                      # interactive run -> runs/<timestamp>/
 ```
 
-`santa/config/run.yaml` is the persisted run config (model per agent, limits, number of ideas); prompts in `santa/config/prompts/*.md` use `$placeholders` filled from it. Editing either and re-running updates the remote agents (`agents.sync_agents` only bumps a version when model/prompt/roster differ). Session flow: the session goes idle with `end_turn` when Santa awaits the user; limits are enforced client-side by sending `user.interrupt`. Each run writes `config.snapshot.yaml`, `events.jsonl`, `profile.md`, `propositions.md`, `result.json`.
+`santa/config/run.yaml` is the persisted run config (model per agent, limits, number of ideas); prompts in `santa/config/prompts/*.md` use `$placeholders` filled from it. Editing either and re-running updates the remote agents (`agents.sync_agents` only bumps a version when model/prompt/roster differ). Session flow: the session goes idle with `end_turn` when Santa awaits the user; limits are enforced client-side by sending `user.interrupt`. Each run writes `config.snapshot.yaml`, `events.jsonl`, `profile.md`, `grinch.md`, `propositions.md`, `result.json`.
+
+Grinch (`santa/config/prompts/grinch.md`): evaluator-optimizer loop. After Trend, Santa sends profile + candidates to the Grinch, who rules ACCEPTÉ/REJETÉ per candidate in a `<grinch_verdict>` block; Santa sends rejections back to Trend for replacements, at most `limits.max_grinch_rounds` times. The Grinch is verbose and in character on purpose: `session.RunState.handle` prints his `agent.thread_message_received` text in full (prefixed `  | `), straight from the event stream and not through Santa, and `grinch.md` keeps every round. `agent.thinking` events carry no thinking text (Managed Agents docs), so his visible "reflections" are written into his reply by the prompt. His toolset has `web_search`/`web_fetch` disabled (applied at agent creation only; `sync_agents` does not diff tools). `session.GRINCH_NAME` must equal `agents.DISPLAY_NAMES["grinch"]`.
 
 Deal Desk run order (each step reads the state files written by the previous ones):
 
