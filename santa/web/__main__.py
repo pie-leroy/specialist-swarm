@@ -10,7 +10,7 @@ import uvicorn
 
 from santa import cli, session, settings
 from santa.web.app import create_app
-from santa.web.demo import make_demo_start_fn
+from santa.web.demo import demo_config, make_demo_start_fn
 from santa.web.runner import RunManager
 
 
@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     start_fn = make_demo_start_fn(config_path=args.config) if args.demo else make_live_start_fn(args.config)
-    app = create_app(RunManager(start_fn), config, demo=args.demo)
+    app = create_app(RunManager(start_fn), demo_config(config) if args.demo else config, demo=args.demo)
     url = f"http://127.0.0.1:{args.port}"
     print(f"Atelier du Père Noël : {url}" + ("  (mode démo)" if args.demo else ""))
     if not args.no_browser:

@@ -4,9 +4,30 @@
 
   const $ = (id) => document.getElementById(id);
   const AGENTS = {
-    santa: { name: "Père Noël", short: "Le Père Noël", emoji: "🎅", img: "/static/img/santa.png" },
-    profiler: { name: "Profiler", short: "Le Profiler", emoji: "🧝", img: "/static/img/profiler.png" },
-    trend: { name: "Trend Hunter", short: "Trend Hunter", emoji: "🦌", img: "/static/img/trend.png" },
+    santa: {
+      name: "Père Noël",
+      short: "Le Père Noël",
+      emoji: "🎅",
+      img: "/static/img/santa.png",
+    },
+    profiler: {
+      name: "Profiler",
+      short: "Le Profiler",
+      emoji: "🧝",
+      img: "/static/img/profiler.png",
+    },
+    trend: {
+      name: "Trend Hunter",
+      short: "Trend Hunter",
+      emoji: "🦌",
+      img: "/static/img/trend.png",
+    },
+    grinch: {
+      name: "Grinch",
+      short: "Le Grinch",
+      emoji: "😠",
+      img: "/static/img/grinch.png",
+    },
     user: { name: "Vous", short: "Vous", emoji: "🙂" },
   };
   const ACTIVITY = {
@@ -23,6 +44,7 @@
       tool: "Consulte une page",
       idle: "Au repos",
     },
+    grinch: { working: "Ronchonne", idle: "Au repos" },
   };
   const STATUS_TEXT = {
     santa: {
@@ -35,6 +57,7 @@
       searching: "🦌 Trend Hunter cherche sur le web…",
       tool: "🦌 Trend Hunter consulte une page…",
     },
+    grinch: { working: "😠 Le Grinch ronchonne sur vos idées…" },
   };
   const END_TEXT = {
     completed: "Les trois idées sont prêtes. Joyeux Noël !",
@@ -235,6 +258,38 @@
     return root;
   }
 
+  function firstSentence(text) {
+    const flat = text
+      .replace(/^#+\s.*$/gm, "")
+      .replace(/[*_`]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const m = flat.match(/^(.{20,160}?[.!?…])(\s|$)/);
+    return m ? m[1] : flat.slice(0, 110);
+  }
+
+  function verdictCard(v) {
+    const card = make("section", "card card--verdict");
+    const title = make("h3", "", `Verdicts du Grinch, passage n°${v.round}`);
+    card.appendChild(title);
+    const list = make("ul", "verdicts");
+    for (const it of v.items) {
+      const li = make("li", it.accepted ? "verdict verdict--ok" : "verdict verdict--ko");
+      const badge = make("span", "verdict__badge", it.accepted ? "✓ Accepté" : "✗ Rejeté");
+      const body = make("div", "verdict__body");
+      body.appendChild(make("strong", "", esc(it.name)));
+      const bits = [];
+      if (it.defects) bits.push(`Défauts : ${it.defects}`);
+      if (it.reason) bits.push(it.reason);
+      if (it.save) bits.push(`Pour le sauver : ${it.save}`);
+      if (bits.length) body.appendChild(make("p", "", bits.map(esc).join(" · ")));
+      li.append(badge, body);
+      list.appendChild(li);
+    }
+    card.appendChild(list);
+    return card;
+  }
+
   function profileCard(md) {
     const card = make("section", "card card--profile");
     card.setAttribute("aria-labelledby", "profile-title");
@@ -291,14 +346,16 @@
         mine && activity !== "idle" && activity !== "waiting",
       );
       node.classList.toggle("is-waiting", mine && activity === "waiting");
-      const helperBusy = key === "santa" && (agent === "profiler" || agent === "trend");
+      const helperBusy =
+        key === "santa" && ["profiler", "trend", "grinch"].includes(agent);
       node.querySelector(".elf__state-text").textContent = helperBusy
         ? "Attend ses lutins"
         : (ACTIVITY[key] || {})[act] || "Au repos";
     }
   }
   function quote(agent, text) {
-    if (/<profile>/.test(text || "")) text = "J'ai tout ce qu'il me faut pour le profil !";
+    if (/<profile>/.test(text || ""))
+      text = "J'ai tout ce qu'il me faut pour le profil !";
     const q = $(`elf-${agent}`).querySelector(".elf__quote");
     q.textContent = text
       ? `« ${text.replace(/\s+/g, " ").slice(0, 110)} »`
@@ -373,18 +430,26 @@
       );
     },
     delegate(e) {
-      const to = e.to === "profiler" ? "au Profiler" : "à Trend Hunter";
-      append(
-        chip(
-          `${icon("santa")} ➜ ${icon(e.to)}`,
-          `Le Père Noël passe la parole ${to}`,
-          true,
-        ),
-      );
+      const texts = {
+        profiler: "Le Père Noël passe la parole au Profiler",
+        trend: e.again
+          ? "Le Père Noël renvoie les idées rejetées à Trend Hunter"
+          : "Le Père Noël passe la parole à Trend Hunter",
+        grinch: `Le Père Noël soumet les idées au Grinch (passage n°${e.round || 1})`,
+      };
+      append(chip(`${icon("santa")} ➜ ${icon(e.to)}`, texts[e.to], true));
     },
     reply(e) {
+      if (e.agent === "grinch") {
+        append(bubble("grinch", markdown(e.text)));
+        quote("grinch", firstSentence(e.text));
+        return;
+      }
       append(reportBubble(e.agent, e.text));
       quote(e.agent, e.text);
+    },
+    verdict(e) {
+      append(verdictCard(e));
     },
     tool(e) {
       const label = /search/i.test(e.name)
@@ -420,6 +485,13 @@
       setMeter("turns", e.turns, l.max_total_turns);
       setMeter("questions", e.questions, l.max_profiler_questions);
       setMeter("searches", e.searches, l.max_trend_searches);
+      setMeter("rounds", e.rounds, l.max_grinch_rounds);
+    },
+    clock(e) {
+      el.meters.hidden = false;
+      $("m-time").max = e.limit;
+      $("m-time").value = Math.min(e.elapsed, e.limit);
+      $("m-time-txt").textContent = `${e.elapsed} s / ${e.limit} s`;
     },
     waiting() {
       el.typing.hidden = true;
@@ -437,13 +509,10 @@
       el.restart.hidden = false;
       setStatus("");
       if (e.finished) {
-        setStep(5);
+        setStep(6);
       } else {
         append(
-          chip(
-            "🛑",
-            END_TEXT[e.reason] || `Conversation terminée (${e.reason}).`,
-          ),
+          chip("🛑", endText(e.reason)),
         );
       }
       if (source) {
@@ -458,6 +527,16 @@
       showAlert(e.message);
     },
   };
+
+  function endText(reason) {
+    if (END_TEXT[reason]) return END_TEXT[reason];
+    if (/^session_timeout_s/.test(reason || "")) {
+      const limit = config ? config.limits.session_timeout_s : "?";
+      return `Temps imparti écoulé : les lutins ont travaillé ${limit} s, la conversation est interrompue.`;
+    }
+    if (/^max_/.test(reason || "")) return `Limite atteinte (${reason.replace(/ exceeded$/, "")}) : la conversation est interrompue.`;
+    return `Conversation terminée (${reason}).`;
+  }
 
   function showAlert(message) {
     el.alert.hidden = false;
@@ -668,7 +747,9 @@
         add(`Modèle ${AGENTS[key].name}`, a.model);
       add("Questions max", config.limits.max_profiler_questions);
       add("Recherches max", config.limits.max_trend_searches);
+      add("Passages devant le Grinch", config.limits.max_grinch_rounds);
       add("Idées proposées", config.output.num_ideas);
+      add("Temps de travail max", `${config.limits.session_timeout_s} s`);
       $("demo-hint").hidden = !config.demo;
       if (config.demo) document.title = "L'atelier du Père Noël (démo)";
 

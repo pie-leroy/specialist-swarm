@@ -37,7 +37,7 @@ Web UI (`santa/web/`, FastAPI + SSE, single static page, local only on 127.0.0.1
 .venv/Scripts/python.exe -m santa.web             # live run: agents are synced at the first "Commencer"
 ```
 
-`session.run_session` takes optional `emit` (UI events) and `should_stop`; `santa/ui_events.py` maps raw API events to the small UI vocabulary documented in its docstring, and `santa/web/runner.py` runs the session in a thread and replays events after a page reload. Agent pixel-art icons are in `santa/web/static/img/` (sources in `images/santa_agents_pixel_art/`, only santa/profiler/trend are used). The page must keep a strict CSP (no inline script or style) and the WCAG 2.2 AA contrast of the palette in `style.css`.
+`session.run_session` takes optional `emit` (UI events) and `should_stop`; `santa/ui_events.py` maps raw API events to the small UI vocabulary documented in its docstring, and `santa/web/runner.py` runs the session in a thread and replays events after a page reload. `limits.session_timeout_s` counts seconds of agent work only (time waiting for the user is excluded) and the UI shows it as a meter; the default limits in `run.yaml` are tuned for an exchange under ~90 s (1 Grinch round, 3 searches, 3 questions), while the demo relaxes them (`demo.demo_config`) to play its scripted revision loop. The Grinch has his own card, bubble (full text) and verdict card. Agent pixel-art icons are in `santa/web/static/img/` (sources in `images/santa_agents_pixel_art/`, only santa/profiler/trend are used). The page must keep a strict CSP (no inline script or style) and the WCAG 2.2 AA contrast of the palette in `style.css`.
 
 Deal Desk run order (each step reads the state files written by the previous ones):
 

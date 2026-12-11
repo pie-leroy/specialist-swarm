@@ -53,7 +53,7 @@ def test_index_and_static_are_served(client):
 def test_config_endpoint_exposes_models_not_secrets(client):
     data = client.get("/api/config").json()
     assert data["demo"] is True
-    assert set(data["agents"]) == {"santa", "profiler", "trend"}
+    assert set(data["agents"]) == {"santa", "profiler", "trend", "grinch"}
     assert "key" not in json.dumps(data).lower()
 
 
@@ -74,7 +74,7 @@ def test_full_demo_conversation_over_http(client):
 
     kinds = [e["type"] for e in seen]
     assert kinds[-1] == "end" and seen[-1]["finished"] is True
-    assert {"delegate", "reply", "tool", "profile", "final", "waiting", "progress"} <= set(kinds)
+    assert {"delegate", "reply", "tool", "profile", "final", "waiting", "progress", "verdict"} <= set(kinds)
     assert [e["text"] for e in seen if e["type"] == "user_message"] == ["oui", "ma mère", "elle aime la cuisine"]
     final = next(e for e in seen if e["type"] == "final")
     assert "FIN_DE_RUN" not in final["markdown"] and "3 idées" in final["markdown"]

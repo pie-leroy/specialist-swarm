@@ -895,3 +895,21 @@ code {
 .welcome__crew .pixel { width: 6rem; height: 6rem; flex: none; }
 .welcome__crew .pixel--lead { width: 8rem; height: 8rem; }
 @media (max-width: 34rem) { .welcome__crew .pixel { width: 4.5rem; height: 4.5rem; } .welcome__crew .pixel--lead { width: 6rem; height: 6rem; } }
+
+/* ---------- Le Grinch ---------- */
+:root { --grinch: #2b6a1a; --grinch-tint: #eaf5df; }
+.elf[data-agent="grinch"] { --tone: var(--grinch); --tint: var(--grinch-tint); }
+.msg--grinch { --tone: var(--grinch); --tint: var(--grinch-tint); max-width: 100%; }
+.msg--grinch .msg__text p > strong:only-child { color: var(--grinch); }
+.steps { grid-template-columns: repeat(5, 1fr); }
+.card--verdict { border-color: var(--grinch); background: linear-gradient(180deg, var(--grinch-tint), var(--paper) 5rem); }
+.card--verdict h3 { color: var(--grinch); }
+.verdicts { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.verdict { display: flex; gap: .75rem; align-items: flex-start; padding: .55rem .7rem; background: var(--paper); border-radius: 12px; border: 2px solid var(--line); }
+.verdict--ok { border-color: var(--grinch); }
+.verdict--ko { border-color: var(--santa); background: var(--santa-tint); }
+.verdict__badge { flex: none; min-width: 6.2rem; padding: .15rem .6rem; border-radius: 999px; font-weight: 700; font-size: .85rem; text-align: center; color: #fff; background: var(--grinch); }
+.verdict--ko .verdict__badge { background: var(--santa); }
+.verdict__body p { margin: .15rem 0 0; font-size: .9rem; color: var(--muted); }
+@media (max-width: 62rem) { .elves { grid-template-columns: repeat(4, minmax(0, 1fr)); } .elf__name { font-size: .95rem; } }
+@media (max-width: 34rem) { .verdict { flex-direction: column; gap: .3rem; } .steps__label { font-size: .7rem; } }

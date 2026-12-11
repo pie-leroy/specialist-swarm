@@ -6,7 +6,7 @@
     <title>L'atelier du Père Noël</title>
     <meta
       name="description"
-      content="Trois lutins IA cherchent le cadeau idéal : Santa, le Profiler et Trend Hunter."
+      content="Trois lutins IA et un Grinch cherchent le cadeau idéal : Santa, le Profiler, Trend Hunter et le Grinch."
     />
     <meta name="color-scheme" content="light" />
     <link
@@ -26,13 +26,11 @@
         </p>
         <h1>L'atelier du Père Noël</h1>
         <p class="hero__tagline">
-          Trois lutins cherchent le cadeau idéal, pendant que vous suivez la
-          conversation.
+          Trois lutins et un Grinch cherchent le cadeau idéal, pendant que vous suivez la conversation.
         </p>
         <div class="hero__tools">
           <p class="badge">
-            <span aria-hidden="true">🤖</span> Santa, le Profiler et Trend
-            Hunter sont des assistants IA.
+            <span aria-hidden="true">🤖</span> Santa, le Profiler, Trend Hunter et le Grinch sont des assistants IA.
           </p>
           <button
             type="button"
@@ -89,6 +87,15 @@
               <p class="elf__quote" aria-hidden="true"></p>
             </div>
           </li>
+        <li class="elf" id="elf-grinch" data-agent="grinch">
+          <div class="elf__avatar" aria-hidden="true"><img class="pixel" src="/static/img/grinch.png" alt="" width="64" height="64"></div>
+          <div class="elf__body">
+            <h3 class="elf__name">Grinch</h3>
+            <p class="elf__role">Critique les idées, de mauvaise humeur</p>
+            <p class="elf__state"><span class="dot" aria-hidden="true"></span><span class="elf__state-text">Au repos</span></p>
+            <p class="elf__quote" aria-hidden="true"></p>
+          </div>
+        </li>
         </ul>
 
         <section
@@ -99,7 +106,8 @@
         >
           <h3 id="meters-title" class="section-sub">Activité de l'atelier</h3>
           <ul>
-            <li>
+            <li><span>Temps de travail des lutins</span><span id="m-time-txt">0 s / 0 s</span><progress id="m-time" value="0" max="1" aria-labelledby="meters-title"></progress></li>
+          <li>
               <span>Tours de parole</span><span id="m-turns-txt">0 / 0</span
               ><progress
                 id="m-turns"
@@ -118,7 +126,8 @@
                 aria-labelledby="meters-title"
               ></progress>
             </li>
-            <li>
+            <li><span>Passages devant le Grinch</span><span id="m-rounds-txt">0 / 0</span><progress id="m-rounds" value="0" max="1" aria-labelledby="meters-title"></progress></li>
+          <li>
               <span>Recherches web</span><span id="m-searches-txt">0 / 0</span
               ><progress
                 id="m-searches"
@@ -154,21 +163,18 @@
             <span class="steps__icon" aria-hidden="true">🔍</span
             ><span class="steps__label">Recherche</span>
           </li>
-          <li data-step="4">
-            <span class="steps__icon" aria-hidden="true">🎁</span
-            ><span class="steps__label">Idées</span>
-          </li>
+          <li data-step="4"><span class="steps__icon" aria-hidden="true">😠</span><span class="steps__label">Critique</span></li>
+          <li data-step="5"><span class="steps__icon" aria-hidden="true">🎁</span><span class="steps__label">Idées</span></li>
         </ol>
 
         <div id="alert" class="alert" role="alert" hidden></div>
 
         <section id="welcome" class="welcome" aria-labelledby="welcome-title">
-          <div class="welcome__crew" aria-hidden="true"><img class="pixel" src="/static/img/profiler.png" alt="" width="96" height="96"><img class="pixel pixel--lead" src="/static/img/santa.png" alt="" width="128" height="128"><img class="pixel" src="/static/img/trend.png" alt="" width="96" height="96"></div>
+          <div class="welcome__crew" aria-hidden="true"><img class="pixel" src="/static/img/profiler.png" alt="" width="96" height="96"><img class="pixel pixel--lead" src="/static/img/santa.png" alt="" width="128" height="128"><img class="pixel" src="/static/img/trend.png" alt="" width="96" height="96"><img class="pixel" src="/static/img/grinch.png" alt="" width="96" height="96"></div>
           <h2 id="welcome-title">Un cadeau à trouver ?</h2>
           <p>
             Le Père Noël vous accueille, le Profiler vous pose quelques
-            questions sur la personne à gâter, puis Trend Hunter explore le web.
-            Vous recevez trois idées justifiées.
+            questions sur la personne à gâter, puis Trend Hunter explore le web. Le Grinch passe ensuite chaque idée au crible, et vous lisez toutes ses remarques. Vous recevez trois idées justifiées.
           </p>
           <ul class="welcome__facts">
             <li><span aria-hidden="true">💬</span> 3 à 6 questions</li>
