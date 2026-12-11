@@ -168,8 +168,9 @@ def parse_verdicts(block: str) -> list[dict[str, str]]:
         if len(parts) < 2:
             continue
         verdict = parts[1].upper()
-        accepted = "ACCEPT" in verdict and "REJET" not in verdict
-        if not accepted and "REJET" not in verdict:
+        rejected = "REJET" in verdict or "REJECT" in verdict
+        accepted = "ACCEPT" in verdict and not rejected
+        if not accepted and not rejected:
             continue
         items.append({
             "name": parts[0],
@@ -183,5 +184,5 @@ def parse_verdicts(block: str) -> list[dict[str, str]]:
 
 def _unlabel(value: str) -> str:
     """Drop a leading `défaut(s) :` or `pour le sauver :` label, and the placeholder `aucun`."""
-    cleaned = re.sub(r"^(d[ée]fauts?(\(s\))?|pour le sauver)\s*:\s*", "", value.strip(), flags=re.IGNORECASE)
-    return "" if cleaned.lower() in {"aucun", "aucune", "rien", "-"} else cleaned
+    cleaned = re.sub(r"^(d[ée]fauts?(\(s\))?|flaws?|pour le sauver|to save it)\s*:\s*", "", value.strip(), flags=re.IGNORECASE)
+    return "" if cleaned.lower() in {"aucun", "aucune", "rien", "none", "nothing", "-"} else cleaned

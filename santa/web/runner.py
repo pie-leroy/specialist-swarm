@@ -7,11 +7,15 @@ replays them), a queue for user answers, and a stop flag.
 from __future__ import annotations
 
 import queue
+import re
 import threading
+from collections import OrderedDict
 from typing import Any, Callable, Iterator
 
-# start_fn(emit, input_fn, should_stop) runs a whole conversation and returns when it is over.
-StartFn = Callable[[Callable[[dict], None], Callable[[str], str], Callable[[], bool]], None]
+# start_fn(emit, input_fn, should_stop, lang) runs a whole conversation and returns when it is over.
+StartFn = Callable[[Callable[[dict], None], Callable[[str], str], Callable[[], bool], str], None]
+
+SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 KEEPALIVE_S = 15.0
 
@@ -36,7 +40,7 @@ class RunManager:
             return {"running": self.running, "events": len(self._events), "run": self._generation}
 
     # -- commands ------------------------------------------------------------
-    def start(self) -> bool:
+    def start(self, lang: str = "fr") -> bool:
         """Start a new run. Returns False if one is already running."""
         with self._cond:
             if self.running:
@@ -47,7 +51,7 @@ class RunManager:
             self._stop = threading.Event()
             stop, answers, generation = self._stop, self._answers, self._generation
             self._thread = threading.Thread(
-                target=self._run, args=(stop, answers, generation), name="santa-run", daemon=True
+                target=self._run, args=(stop, answers, generation, lang), name="santa-run", daemon=True
             )
             self._thread.start()
             return True
@@ -73,7 +77,7 @@ class RunManager:
             self._events.append(event)
             self._cond.notify_all()
 
-    def _run(self, stop: threading.Event, answers: "queue.Queue[str]", generation: int) -> None:
+    def _run(self, stop: threading.Event, answers: "queue.Queue[str]", generation: int, lang: str) -> None:
         def emit(event: dict) -> None:
             self._emit(generation, event)
 
@@ -86,7 +90,7 @@ class RunManager:
             return ""
 
         try:
-            self._start_fn(emit, input_fn, stop.is_set)
+            self._start_fn(emit, input_fn, stop.is_set, lang)
         except Exception as exc:  # surfaced to the UI instead of dying silently
             emit({"type": "error", "message": f"{type(exc).__name__}: {exc}"})
             emit({"type": "end", "reason": "error", "finished": False})
@@ -120,3 +124,35 @@ class RunManager:
                 cursor += 1
                 if event["type"] == "end":
                     return
+
+
+class RunRegistry:
+    """One RunManager per browser session, so two visitors never share a conversation.
+
+    The id comes from the page (random, kept in sessionStorage). Idle managers are
+    evicted oldest-first once `max_sessions` is exceeded; running ones are kept.
+    """
+
+    def __init__(self, start_fn: StartFn, max_sessions: int = 50, max_running: int = 3) -> None:
+        self._start_fn = start_fn
+        self._max_sessions = max_sessions
+        self.max_running = max_running
+        self._lock = threading.Lock()
+        self._managers: "OrderedDict[str, RunManager]" = OrderedDict()
+
+    def get(self, sid: str) -> RunManager:
+        with self._lock:
+            manager = self._managers.get(sid)
+            if manager is None:
+                manager = self._managers[sid] = RunManager(self._start_fn)
+                for old_sid in list(self._managers):
+                    if len(self._managers) <= self._max_sessions:
+                        break
+                    if old_sid != sid and not self._managers[old_sid].running:
+                        del self._managers[old_sid]
+            self._managers.move_to_end(sid)
+            return manager
+
+    def running_count(self) -> int:
+        with self._lock:
+            return sum(1 for m in self._managers.values() if m.running)

@@ -167,6 +167,7 @@ def run_session(
     clock: Callable[[], float] = time.monotonic,
     emit: Callable[[dict], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
+    kickoff: str = "Bonjour Père Noël !",
 ) -> RunState:
     """Drive one conversation.
 
@@ -196,7 +197,7 @@ def run_session(
     )
     (run_dir / "session_id.txt").write_text(session.id, encoding="utf-8")
 
-    next_message = "Bonjour Père Noël !"
+    next_message = kickoff
     silent = True  # the kickoff message is not a user utterance
     out(mapper.start())
     log = (run_dir / "events.jsonl").open("a", encoding="utf-8")

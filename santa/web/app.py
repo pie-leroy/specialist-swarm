@@ -8,15 +8,15 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Iterator
+from typing import Iterator, Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from santa import settings
-from santa.web.runner import RunManager
+from santa.web.runner import SESSION_ID_RE, RunManager, RunRegistry
 
 STATIC_DIR = Path(__file__).parent / "static"
 ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]", "testserver"}
@@ -33,8 +33,12 @@ class Answer(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_ANSWER_CHARS)
 
 
-def create_app(manager: RunManager, config: settings.RunConfig, demo: bool = False) -> FastAPI:
-    app = FastAPI(title="Atelier du Père Noël", docs_url=None, redoc_url=None, openapi_url=None)
+class StartBody(BaseModel):
+    lang: Literal["fr", "en"] = "fr"
+
+
+def create_app(registry: RunRegistry, config: settings.RunConfig, demo: bool = False) -> FastAPI:
+    app = FastAPI(title="Santa's Workshop", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -51,6 +55,13 @@ def create_app(manager: RunManager, config: settings.RunConfig, demo: bool = Fal
         )
         return response
 
+    def current_run(request: Request) -> RunManager:
+        """The run of this browser session: id in `X-Session-Id` (or `sid` for EventSource)."""
+        sid = request.headers.get("x-session-id") or request.query_params.get("sid") or ""
+        if not SESSION_ID_RE.match(sid):
+            raise HTTPException(400, "Missing or invalid session id")
+        return registry.get(sid)
+
     @app.get("/")
     def index() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-store"})
@@ -64,27 +75,31 @@ def create_app(manager: RunManager, config: settings.RunConfig, demo: bool = Fal
         return data
 
     @app.get("/api/state")
-    def get_state() -> dict:
+    def get_state(manager: RunManager = Depends(current_run)) -> dict:
         return manager.status()
 
     @app.post("/api/start")
-    def start() -> dict:
-        if not manager.start():
-            raise HTTPException(409, "Une conversation est déjà en cours")
+    def start(body: StartBody | None = None, manager: RunManager = Depends(current_run)) -> dict:
+        if manager.running:
+            raise HTTPException(409, "A conversation is already running")
+        if registry.running_count() >= registry.max_running:
+            raise HTTPException(429, "The workshop is busy, try again in a minute")
+        if not manager.start((body or StartBody()).lang):
+            raise HTTPException(409, "A conversation is already running")
         return {"ok": True}
 
     @app.post("/api/answer")
-    def answer(body: Answer) -> dict:
+    def answer(body: Answer, manager: RunManager = Depends(current_run)) -> dict:
         if not manager.answer(body.text.strip()):
-            raise HTTPException(409, "Aucune conversation en cours")
+            raise HTTPException(409, "No conversation is running")
         return {"ok": True}
 
     @app.post("/api/stop")
-    def stop() -> dict:
+    def stop(manager: RunManager = Depends(current_run)) -> dict:
         return {"ok": manager.stop()}
 
     @app.get("/api/events")
-    def events(request: Request, after: int = 0) -> StreamingResponse:
+    def events(request: Request, after: int = 0, manager: RunManager = Depends(current_run)) -> StreamingResponse:
         last_id = request.headers.get("last-event-id")
         cursor = int(last_id) + 1 if last_id and last_id.isdigit() else after
 
