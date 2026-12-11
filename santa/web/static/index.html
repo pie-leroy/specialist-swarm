@@ -6,7 +6,7 @@
     <title>L'atelier du Père Noël</title>
     <meta
       name="description"
-      content="Trois lutins IA et un Grinch cherchent le cadeau idéal : Santa, le Profiler, Trend Hunter et le Grinch."
+      content="Trois lutins IA et un Grinch cherchent le cadeau idéal : le Père Noël, le Profiler, Trend Hunter et le Grinch."
     />
     <meta name="color-scheme" content="light" />
     <link
@@ -16,21 +16,46 @@
     <link rel="stylesheet" href="/static/style.css" />
   </head>
   <body>
-    <a class="skip" href="#conversation">Aller à la conversation</a>
+    <a class="skip" href="#conversation" data-i18n="skip"
+      >Aller à la conversation</a
+    >
 
     <header class="hero" role="banner">
       <canvas id="snow" aria-hidden="true"></canvas>
       <div class="hero__inner">
+        <div
+          class="lang"
+          role="group"
+          data-i18n-aria="lang_group"
+          aria-label="Langue"
+        >
+          <button
+            type="button"
+            class="lang__btn"
+            data-lang="fr"
+            lang="fr"
+            aria-pressed="true"
+          >
+            FR
+          </button>
+          <button
+            type="button"
+            class="lang__btn"
+            data-lang="en"
+            lang="en"
+            aria-pressed="false"
+          >
+            EN
+          </button>
+        </div>
         <p class="hero__garland" aria-hidden="true">
           🎄 ⭐ 🎁 ❄️ 🔔 🦌 ❄️ 🎁 ⭐ 🎄
         </p>
-        <h1>L'atelier du Père Noël</h1>
-        <p class="hero__tagline">
-          Trois lutins et un Grinch cherchent le cadeau idéal, pendant que vous suivez la conversation.
-        </p>
+        <h1 data-i18n="title">L'atelier du Père Noël</h1>
+        <p class="hero__tagline" data-i18n="tagline"></p>
         <div class="hero__tools">
           <p class="badge">
-            <span aria-hidden="true">🤖</span> Santa, le Profiler, Trend Hunter et le Grinch sont des assistants IA.
+            <span aria-hidden="true">🤖</span> <span data-i18n="badge"></span>
           </p>
           <button
             type="button"
@@ -38,8 +63,8 @@
             class="btn btn--ghost"
             aria-pressed="true"
           >
-            <span aria-hidden="true">❄️</span> Neige :
-            <span id="snow-state">activée</span>
+            <span aria-hidden="true">❄️</span> <span data-i18n="snow"></span>
+            <span id="snow-state"></span>
           </button>
         </div>
       </div>
@@ -48,54 +73,89 @@
     <div class="layout">
       <aside class="atelier" aria-labelledby="atelier-title">
         <h2 id="atelier-title" class="section-title">
-          <span aria-hidden="true">🏡</span> Dans l'atelier
+          <span aria-hidden="true">🏡</span> <span data-i18n="workshop"></span>
         </h2>
         <ul class="elves" id="elves">
           <li class="elf" id="elf-santa" data-agent="santa">
-            <div class="elf__avatar" aria-hidden="true"><img class="pixel" src="/static/img/santa.png" alt="" width="64" height="64"></div>
+            <div class="elf__avatar" aria-hidden="true">
+              <img
+                class="pixel"
+                src="/static/img/santa.png"
+                alt=""
+                width="64"
+                height="64"
+              />
+            </div>
             <div class="elf__body">
-              <h3 class="elf__name">Père Noël</h3>
-              <p class="elf__role">Orchestrateur</p>
+              <h3 class="elf__name" data-i18n="a.santa"></h3>
+              <p class="elf__role" data-i18n="role.santa"></p>
               <p class="elf__state">
                 <span class="dot" aria-hidden="true"></span
-                ><span class="elf__state-text">Au repos</span>
+                ><span class="elf__state-text"></span>
               </p>
               <p class="elf__quote" aria-hidden="true"></p>
             </div>
           </li>
           <li class="elf" id="elf-profiler" data-agent="profiler">
-            <div class="elf__avatar" aria-hidden="true"><img class="pixel" src="/static/img/profiler.png" alt="" width="64" height="64"></div>
+            <div class="elf__avatar" aria-hidden="true">
+              <img
+                class="pixel"
+                src="/static/img/profiler.png"
+                alt=""
+                width="64"
+                height="64"
+              />
+            </div>
             <div class="elf__body">
-              <h3 class="elf__name">Profiler</h3>
-              <p class="elf__role">Dresse le profil du destinataire</p>
+              <h3 class="elf__name" data-i18n="a.profiler"></h3>
+              <p class="elf__role" data-i18n="role.profiler"></p>
               <p class="elf__state">
                 <span class="dot" aria-hidden="true"></span
-                ><span class="elf__state-text">Au repos</span>
+                ><span class="elf__state-text"></span>
               </p>
               <p class="elf__quote" aria-hidden="true"></p>
             </div>
           </li>
           <li class="elf" id="elf-trend" data-agent="trend">
-            <div class="elf__avatar" aria-hidden="true"><img class="pixel" src="/static/img/trend.png" alt="" width="64" height="64"></div>
+            <div class="elf__avatar" aria-hidden="true">
+              <img
+                class="pixel"
+                src="/static/img/trend.png"
+                alt=""
+                width="64"
+                height="64"
+              />
+            </div>
             <div class="elf__body">
-              <h3 class="elf__name">Trend Hunter</h3>
-              <p class="elf__role">Cherche des idées sur le web</p>
+              <h3 class="elf__name" data-i18n="a.trend"></h3>
+              <p class="elf__role" data-i18n="role.trend"></p>
               <p class="elf__state">
                 <span class="dot" aria-hidden="true"></span
-                ><span class="elf__state-text">Au repos</span>
+                ><span class="elf__state-text"></span>
               </p>
               <p class="elf__quote" aria-hidden="true"></p>
             </div>
           </li>
-        <li class="elf" id="elf-grinch" data-agent="grinch">
-          <div class="elf__avatar" aria-hidden="true"><img class="pixel" src="/static/img/grinch.png" alt="" width="64" height="64"></div>
-          <div class="elf__body">
-            <h3 class="elf__name">Grinch</h3>
-            <p class="elf__role">Critique les idées, de mauvaise humeur</p>
-            <p class="elf__state"><span class="dot" aria-hidden="true"></span><span class="elf__state-text">Au repos</span></p>
-            <p class="elf__quote" aria-hidden="true"></p>
-          </div>
-        </li>
+          <li class="elf" id="elf-grinch" data-agent="grinch">
+            <div class="elf__avatar" aria-hidden="true">
+              <img
+                class="pixel"
+                src="/static/img/grinch.png"
+                alt=""
+                width="64"
+                height="64"
+              />
+            </div>
+            <div class="elf__body">
+              <h3 class="elf__name" data-i18n="a.grinch"></h3>
+              <p class="elf__role" data-i18n="role.grinch"></p>
+              <p class="elf__state">
+                <span class="dot" aria-hidden="true"></span
+                ><span class="elf__state-text"></span>
+              </p>
+              <p class="elf__quote" aria-hidden="true"></p>
+            </div>
+          </li>
         </ul>
 
         <section
@@ -104,11 +164,21 @@
           id="meters"
           hidden
         >
-          <h3 id="meters-title" class="section-sub">Activité de l'atelier</h3>
+          <h3 id="meters-title" class="section-sub" data-i18n="meters"></h3>
           <ul>
-            <li><span>Temps de travail des lutins</span><span id="m-time-txt">0 s / 0 s</span><progress id="m-time" value="0" max="1" aria-labelledby="meters-title"></progress></li>
-          <li>
-              <span>Tours de parole</span><span id="m-turns-txt">0 / 0</span
+            <li>
+              <span data-i18n="m.time"></span
+              ><span id="m-time-txt">0 s / 0 s</span
+              ><progress
+                id="m-time"
+                value="0"
+                max="1"
+                aria-labelledby="meters-title"
+              ></progress>
+            </li>
+            <li>
+              <span data-i18n="m.turns"></span
+              ><span id="m-turns-txt">0 / 0</span
               ><progress
                 id="m-turns"
                 value="0"
@@ -117,7 +187,7 @@
               ></progress>
             </li>
             <li>
-              <span>Questions posées</span
+              <span data-i18n="m.questions"></span
               ><span id="m-questions-txt">0 / 0</span
               ><progress
                 id="m-questions"
@@ -126,9 +196,19 @@
                 aria-labelledby="meters-title"
               ></progress>
             </li>
-            <li><span>Passages devant le Grinch</span><span id="m-rounds-txt">0 / 0</span><progress id="m-rounds" value="0" max="1" aria-labelledby="meters-title"></progress></li>
-          <li>
-              <span>Recherches web</span><span id="m-searches-txt">0 / 0</span
+            <li>
+              <span data-i18n="m.rounds"></span
+              ><span id="m-rounds-txt">0 / 0</span
+              ><progress
+                id="m-rounds"
+                value="0"
+                max="1"
+                aria-labelledby="meters-title"
+              ></progress>
+            </li>
+            <li>
+              <span data-i18n="m.searches"></span
+              ><span id="m-searches-txt">0 / 0</span
               ><progress
                 id="m-searches"
                 value="0"
@@ -140,57 +220,96 @@
         </section>
 
         <details class="settings">
-          <summary>⚙️ Réglages de l'atelier</summary>
+          <summary>
+            <span aria-hidden="true">⚙️</span>
+            <span data-i18n="settings"></span>
+          </summary>
           <dl id="settings-list"></dl>
           <p class="hint">
-            À modifier dans <code>santa/config/run.yaml</code>, puis relancer
-            une conversation.
+            <span data-i18n="settings_hint"></span>
+            <code>santa/config/run.yaml</code>
           </p>
         </details>
       </aside>
 
       <main class="stage" id="main">
-        <ol class="steps" id="steps" aria-label="Progression">
+        <ol
+          class="steps"
+          id="steps"
+          data-i18n-aria="progress"
+          aria-label="Progression"
+        >
           <li data-step="1">
             <span class="steps__icon" aria-hidden="true">👋</span
-            ><span class="steps__label">Accueil</span>
+            ><span class="steps__label" data-i18n="s.1"></span>
           </li>
           <li data-step="2">
             <span class="steps__icon" aria-hidden="true">📝</span
-            ><span class="steps__label">Profil</span>
+            ><span class="steps__label" data-i18n="s.2"></span>
           </li>
           <li data-step="3">
             <span class="steps__icon" aria-hidden="true">🔍</span
-            ><span class="steps__label">Recherche</span>
+            ><span class="steps__label" data-i18n="s.3"></span>
           </li>
-          <li data-step="4"><span class="steps__icon" aria-hidden="true">😠</span><span class="steps__label">Critique</span></li>
-          <li data-step="5"><span class="steps__icon" aria-hidden="true">🎁</span><span class="steps__label">Idées</span></li>
+          <li data-step="4">
+            <span class="steps__icon" aria-hidden="true">😠</span
+            ><span class="steps__label" data-i18n="s.4"></span>
+          </li>
+          <li data-step="5">
+            <span class="steps__icon" aria-hidden="true">🎁</span
+            ><span class="steps__label" data-i18n="s.5"></span>
+          </li>
         </ol>
 
         <div id="alert" class="alert" role="alert" hidden></div>
 
         <section id="welcome" class="welcome" aria-labelledby="welcome-title">
-          <div class="welcome__crew" aria-hidden="true"><img class="pixel" src="/static/img/profiler.png" alt="" width="96" height="96"><img class="pixel pixel--lead" src="/static/img/santa.png" alt="" width="128" height="128"><img class="pixel" src="/static/img/trend.png" alt="" width="96" height="96"><img class="pixel" src="/static/img/grinch.png" alt="" width="96" height="96"></div>
-          <h2 id="welcome-title">Un cadeau à trouver ?</h2>
-          <p>
-            Le Père Noël vous accueille, le Profiler vous pose quelques
-            questions sur la personne à gâter, puis Trend Hunter explore le web. Le Grinch passe ensuite chaque idée au crible, et vous lisez toutes ses remarques. Vous recevez trois idées justifiées.
-          </p>
+          <div class="welcome__crew" aria-hidden="true">
+            <img
+              class="pixel"
+              src="/static/img/profiler.png"
+              alt=""
+              width="96"
+              height="96"
+            /><img
+              class="pixel pixel--lead"
+              src="/static/img/santa.png"
+              alt=""
+              width="128"
+              height="128"
+            /><img
+              class="pixel"
+              src="/static/img/trend.png"
+              alt=""
+              width="96"
+              height="96"
+            /><img
+              class="pixel"
+              src="/static/img/grinch.png"
+              alt=""
+              width="96"
+              height="96"
+            />
+          </div>
+          <h2 id="welcome-title" data-i18n="w.title"></h2>
+          <p data-i18n="w.text"></p>
           <ul class="welcome__facts">
-            <li><span aria-hidden="true">💬</span> 3 à 6 questions</li>
-            <li><span aria-hidden="true">⏱️</span> Environ 3 minutes</li>
             <li>
-              <span aria-hidden="true">🛑</span> Vous pouvez arrêter à tout
-              moment
+              <span aria-hidden="true">💬</span>
+              <span id="fact-questions"></span>
+            </li>
+            <li>
+              <span aria-hidden="true">⏱️</span> <span id="fact-time"></span>
+            </li>
+            <li>
+              <span aria-hidden="true">🛑</span>
+              <span data-i18n="w.stop"></span>
             </li>
           </ul>
           <button type="button" id="start" class="btn btn--primary">
-            Commencer <span aria-hidden="true">🎄</span>
+            <span data-i18n="start"></span> <span aria-hidden="true">🎄</span>
           </button>
-          <p class="hint" id="demo-hint" hidden>
-            Mode démo : la conversation est scriptée, aucun appel n'est fait à
-            l'API.
-          </p>
+          <p class="hint" id="demo-hint" hidden data-i18n="demo_hint"></p>
         </section>
 
         <section
@@ -199,12 +318,13 @@
           aria-labelledby="conv-title"
           hidden
         >
-          <h2 id="conv-title" class="sr-only">Conversation</h2>
+          <h2 id="conv-title" class="sr-only" data-i18n="conversation"></h2>
           <div
             id="log"
             class="log"
             role="log"
-            aria-label="Historique de la conversation"
+            data-i18n-aria="history"
+            aria-label="Historique"
             tabindex="0"
           ></div>
           <div id="typing" class="typing" aria-hidden="true" hidden>
@@ -216,9 +336,11 @@
 
         <form id="composer" class="composer" autocomplete="off" hidden>
           <p id="status" class="status" role="status" aria-live="polite"></p>
-          <label for="answer" class="composer__label"
-            >Votre réponse au Père Noël</label
-          >
+          <label
+            for="answer"
+            class="composer__label"
+            data-i18n="reply_label"
+          ></label>
           <div class="composer__row">
             <textarea
               id="answer"
@@ -228,33 +350,29 @@
               disabled
             ></textarea>
             <button type="submit" id="send" class="btn btn--primary" disabled>
-              Envoyer <span aria-hidden="true">🎁</span>
+              <span data-i18n="send"></span> <span aria-hidden="true">🎁</span>
             </button>
             <button type="button" id="stop" class="btn btn--danger">
-              Arrêter <span aria-hidden="true">🛑</span>
+              <span data-i18n="stop"></span> <span aria-hidden="true">🛑</span>
             </button>
           </div>
-          <p id="answer-hint" class="hint">
-            Entrée pour envoyer, Maj+Entrée pour un retour à la ligne.
-          </p>
+          <p id="answer-hint" class="hint" data-i18n="reply_hint"></p>
         </form>
 
         <div id="restart" class="restart" hidden>
           <button type="button" id="again" class="btn btn--primary">
-            Chercher un autre cadeau <span aria-hidden="true">🎁</span>
+            <span data-i18n="again"></span> <span aria-hidden="true">🎁</span>
           </button>
         </div>
       </main>
     </div>
 
     <footer class="footer">
-      <p>
-        Les propositions sont générées par des assistants IA à partir de
-        recherches web : vérifiez les prix et la disponibilité avant d'acheter.
-      </p>
+      <p data-i18n="footer"></p>
       <p class="footer__garland" aria-hidden="true">🎄 🎅 🎄</p>
     </footer>
 
+    <script src="/static/i18n.js" defer></script>
     <script src="/static/app.js" defer></script>
   </body>
 </html>

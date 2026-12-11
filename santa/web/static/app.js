@@ -3,71 +3,63 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const AGENTS = {
-    santa: {
-      name: "Père Noël",
-      short: "Le Père Noël",
-      emoji: "🎅",
-      img: "/static/img/santa.png",
-    },
-    profiler: {
-      name: "Profiler",
-      short: "Le Profiler",
-      emoji: "🧝",
-      img: "/static/img/profiler.png",
-    },
-    trend: {
-      name: "Trend Hunter",
-      short: "Trend Hunter",
-      emoji: "🦌",
-      img: "/static/img/trend.png",
-    },
-    grinch: {
-      name: "Grinch",
-      short: "Le Grinch",
-      emoji: "😠",
-      img: "/static/img/grinch.png",
-    },
-    user: { name: "Vous", short: "Vous", emoji: "🙂" },
+  const DICT = window.I18N;
+  const LANGS = ["fr", "en"];
+  const IMG = {
+    santa: "/static/img/santa.png",
+    profiler: "/static/img/profiler.png",
+    trend: "/static/img/trend.png",
+    grinch: "/static/img/grinch.png",
   };
-  const ACTIVITY = {
-    santa: {
-      thinking: "Réfléchit",
-      speaking: "Vous parle",
-      waiting: "Vous attend",
-      idle: "Au repos",
-    },
-    profiler: { working: "Prépare sa question", idle: "Au repos" },
-    trend: {
-      working: "Prépare sa recherche",
-      searching: "Cherche sur le web",
-      tool: "Consulte une page",
-      idle: "Au repos",
-    },
-    grinch: { working: "Ronchonne", idle: "Au repos" },
+  const EMOJI = {
+    santa: "🎅",
+    profiler: "🧝",
+    trend: "🦌",
+    grinch: "😠",
+    user: "🙂",
   };
-  const STATUS_TEXT = {
-    santa: {
-      thinking: "🎅 Le Père Noël réfléchit…",
-      speaking: "🎅 Le Père Noël vous répond…",
-    },
-    profiler: { working: "🧝 Le Profiler prépare sa question…" },
-    trend: {
-      working: "🦌 Trend Hunter prépare sa recherche…",
-      searching: "🦌 Trend Hunter cherche sur le web…",
-      tool: "🦌 Trend Hunter consulte une page…",
-    },
-    grinch: { working: "😠 Le Grinch ronchonne sur vos idées…" },
-  };
-  const END_TEXT = {
-    completed: "Les trois idées sont prêtes. Joyeux Noël !",
-    user_quit:
-      "Conversation terminée. Vous pouvez recommencer quand vous voulez.",
-    stopped_by_user: "Conversation arrêtée.",
-    stream_ended: "La conversation s'est interrompue de façon inattendue.",
-    session_terminated: "La session a été fermée côté serveur.",
-    error: "Une erreur est survenue (détails ci-dessus).",
-  };
+
+  /* ---------- Langue ---------- */
+  function store(key, value) {
+    try {
+      if (value === undefined) return localStorage.getItem(key);
+      localStorage.setItem(key, value);
+    } catch (_) {
+      /* stockage indisponible */
+    }
+    return null;
+  }
+  let lang = (() => {
+    const saved = store("santa-lang");
+    if (LANGS.includes(saved)) return saved;
+    return (navigator.language || "fr").toLowerCase().startsWith("en")
+      ? "en"
+      : "fr";
+  })();
+
+  function t(key, vars) {
+    let s = (DICT[lang] && DICT[lang][key]) ?? DICT.fr[key] ?? key;
+    if (vars)
+      for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, v);
+    return s;
+  }
+  const name = (agent) => t(`a.${agent}`);
+  const short = (agent) => t(`short.${agent}`);
+
+  /* ---------- Session du navigateur : un identifiant par onglet, jamais partagé ---------- */
+  const sid = (() => {
+    try {
+      let v = sessionStorage.getItem("santa-sid");
+      if (!v) {
+        const b = crypto.getRandomValues(new Uint8Array(16));
+        v = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+        sessionStorage.setItem("santa-sid", v);
+      }
+      return v;
+    } catch (_) {
+      return Math.random().toString(16).slice(2).padEnd(16, "0");
+    }
+  })();
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const el = {
@@ -91,6 +83,8 @@
   let source = null;
   let replayLeft = 0;
   let seenThreads = new Set();
+  let received = []; // tous les événements du run en cours : sert à re-rendre après un changement de langue
+  let alertKey = null;
 
   /* ---------- Rendu sûr du texte (Markdown minimal) ---------- */
   const esc = (s) =>
@@ -139,20 +133,20 @@
       }
     };
     for (const line of src.replace(/\r/g, "").split("\n")) {
-      const t = line.trim();
+      const tl = line.trim();
       let m;
-      if (!t) {
+      if (!tl) {
         flushPara();
         flushList();
         continue;
       }
-      if ((m = t.match(/^(#{1,4})\s+(.*)$/))) {
+      if ((m = tl.match(/^(#{1,4})\s+(.*)$/))) {
         flushPara();
         flushList();
         out.push(`<p><strong>${inline(m[2])}</strong></p>`);
         continue;
       }
-      if ((m = t.match(/^(\d+)[.)]\s+(.*)$/))) {
+      if ((m = tl.match(/^(\d+)[.)]\s+(.*)$/))) {
         flushPara();
         if (list !== "ol") {
           flushList();
@@ -162,7 +156,7 @@
         out.push(`<li>${inline(m[2])}</li>`);
         continue;
       }
-      if ((m = t.match(/^[-*•]\s+(.*)$/))) {
+      if ((m = tl.match(/^[-*•]\s+(.*)$/))) {
         flushPara();
         if (list !== "ul") {
           flushList();
@@ -173,11 +167,11 @@
         continue;
       }
       if (list && /^\s/.test(line)) {
-        out.push(`<li>${inline(t)}</li>`);
+        out.push(`<li>${inline(tl)}</li>`);
         continue;
-      } // continuation: nouvel item simple
+      }
       flushList();
-      para.push(t);
+      para.push(tl);
     }
     flushPara();
     flushList();
@@ -203,25 +197,27 @@
 
   /* Pixel art d'un agent (décoratif : le nom est toujours écrit à côté). */
   function icon(agent, cls = "chip-icon") {
-    const a = AGENTS[agent];
-    return a.img
-      ? `<img class="${cls}" src="${a.img}" alt="" width="24" height="24" decoding="async">`
-      : `<span aria-hidden="true">${a.emoji}</span>`;
+    return IMG[agent]
+      ? `<img class="${cls}" src="${IMG[agent]}" alt="" width="24" height="24" decoding="async">`
+      : `<span aria-hidden="true">${EMOJI[agent]}</span>`;
   }
 
   function bubble(agent, htmlText, { report = false } = {}) {
-    const a = AGENTS[agent];
     const root = make(
-      report ? "article" : "article",
+      "article",
       `msg msg--${agent}${report ? " msg--report" : ""}`,
     );
     root
       .appendChild(make("div", "msg__avatar", icon(agent, "pixel")))
       .setAttribute("aria-hidden", "true");
     const body = make("div", "msg__bubble");
-    const who = report ? `${a.short} répond à Santa` : a.name;
+    const who = report ? t("replies_to", { who: short(agent) }) : name(agent);
     body.appendChild(
-      make("h3", "msg__who", esc(who) + '<span class="sr-only"> dit :</span>'),
+      make(
+        "h3",
+        "msg__who",
+        `${esc(who)}<span class="sr-only">${esc(t("says"))}</span>`,
+      ),
     );
     body.appendChild(make("div", "msg__text", htmlText));
     root.appendChild(body);
@@ -245,14 +241,13 @@
       return root;
     }
     const details = make("details");
-    const summary = make(
-      "summary",
-      "",
-      agent === "trend"
-        ? "Voir les pistes trouvées par Trend Hunter"
-        : "Voir la réponse du Profiler",
+    details.appendChild(
+      make(
+        "summary",
+        "",
+        esc(t(agent === "trend" ? "show_trend" : "show_profiler")),
+      ),
     );
-    details.appendChild(summary);
     details.appendChild(make("div", "msg__text", content));
     bodyBubble.replaceChildren(who, details);
     return root;
@@ -270,19 +265,26 @@
 
   function verdictCard(v) {
     const card = make("section", "card card--verdict");
-    const title = make("h3", "", `Verdicts du Grinch, passage n°${v.round}`);
-    card.appendChild(title);
+    card.appendChild(make("h3", "", esc(t("verdicts", { n: v.round }))));
     const list = make("ul", "verdicts");
     for (const it of v.items) {
-      const li = make("li", it.accepted ? "verdict verdict--ok" : "verdict verdict--ko");
-      const badge = make("span", "verdict__badge", it.accepted ? "✓ Accepté" : "✗ Rejeté");
+      const li = make(
+        "li",
+        it.accepted ? "verdict verdict--ok" : "verdict verdict--ko",
+      );
+      const badge = make(
+        "span",
+        "verdict__badge",
+        esc(t(it.accepted ? "accepted" : "rejected")),
+      );
       const body = make("div", "verdict__body");
       body.appendChild(make("strong", "", esc(it.name)));
       const bits = [];
-      if (it.defects) bits.push(`Défauts : ${it.defects}`);
+      if (it.defects) bits.push(t("flaws", { x: it.defects }));
       if (it.reason) bits.push(it.reason);
-      if (it.save) bits.push(`Pour le sauver : ${it.save}`);
-      if (bits.length) body.appendChild(make("p", "", bits.map(esc).join(" · ")));
+      if (it.save) bits.push(t("to_save", { x: it.save }));
+      if (bits.length)
+        body.appendChild(make("p", "", bits.map(esc).join(" · ")));
       li.append(badge, body);
       list.appendChild(li);
     }
@@ -294,13 +296,13 @@
     const card = make("section", "card card--profile");
     card.setAttribute("aria-labelledby", "profile-title");
     card.id = "profile-card";
-    card.appendChild(
-      make(
-        "h3",
-        "",
-        '<span aria-hidden="true">📝</span> Le profil du destinataire',
-      ),
-    ).id = "profile-title";
+    const h = make(
+      "h3",
+      "",
+      `<span aria-hidden="true">📝</span> ${esc(t("profile_title"))}`,
+    );
+    h.id = "profile-title";
+    card.appendChild(h);
     const rows = [];
     for (const raw of md.split("\n")) {
       const m = raw.trim().match(/^[-*]\s+([^:]+?)\s*:\s*(.+)$/);
@@ -327,7 +329,7 @@
     const h = make(
       "h3",
       "",
-      '<span aria-hidden="true">🎁</span> Les idées du Père Noël',
+      `<span aria-hidden="true">🎁</span> ${esc(t("ideas_title"))}`,
     );
     h.id = "ideas-title";
     card.appendChild(h);
@@ -337,7 +339,7 @@
 
   /* ---------- Lutins, statut, étapes, jauges ---------- */
   function setElf(agent, activity) {
-    for (const key of ["santa", "profiler", "trend"]) {
+    for (const key of ["santa", "profiler", "trend", "grinch"]) {
       const node = $(`elf-${key}`);
       const mine = key === agent;
       const act = mine ? activity : "idle";
@@ -348,14 +350,16 @@
       node.classList.toggle("is-waiting", mine && activity === "waiting");
       const helperBusy =
         key === "santa" && ["profiler", "trend", "grinch"].includes(agent);
-      node.querySelector(".elf__state-text").textContent = helperBusy
-        ? "Attend ses lutins"
-        : (ACTIVITY[key] || {})[act] || "Au repos";
+      const label = helperBusy
+        ? t("act.helpers")
+        : act === "idle"
+          ? t("act.idle")
+          : t(`act.${key}.${act}`);
+      node.querySelector(".elf__state-text").textContent = label;
     }
   }
   function quote(agent, text) {
-    if (/<profile>/.test(text || ""))
-      text = "J'ai tout ce qu'il me faut pour le profil !";
+    if (/<profile>/.test(text || "")) text = t("quote_profile");
     const q = $(`elf-${agent}`).querySelector(".elf__quote");
     q.textContent = text
       ? `« ${text.replace(/\s+/g, " ").slice(0, 110)} »`
@@ -366,17 +370,14 @@
   }
 
   function showTyping(agent, activity) {
-    const text = (STATUS_TEXT[agent] || {})[activity];
-    if (!text) {
+    const key = `st.${agent}.${activity}`;
+    if (!(key in DICT.fr)) {
       el.typing.hidden = true;
       return;
     }
     el.typing.hidden = false;
     el.typing.querySelector(".typing__avatar").innerHTML = icon(agent, "pixel");
-    el.typing.querySelector(".typing__text").textContent = text.replace(
-      /^\S+\s/,
-      "",
-    );
+    el.typing.querySelector(".typing__text").textContent = t(key);
   }
 
   function setStep(step) {
@@ -398,21 +399,22 @@
   /* ---------- Machine à événements ---------- */
   const handlers = {
     bootstrap() {
-      setStatus("Préparation de l'atelier, un instant…");
+      setStatus(t("bootstrap"));
     },
     active(e) {
-      const agent = e.agent;
-      setElf(agent, e.activity);
-      if (!agent) {
+      setElf(e.agent, e.activity);
+      if (!e.agent) {
         el.typing.hidden = true;
         return;
       }
-      showTyping(agent, e.activity);
-      const t = (STATUS_TEXT[agent] || {})[e.activity];
-      if (t) setStatus(t);
+      showTyping(e.agent, e.activity);
+      const key = `st.${e.agent}.${e.activity}`;
+      if (key in DICT.fr) setStatus(t(key));
     },
     user_message(e) {
       append(bubble("user", `<p>${esc(e.text).replace(/\n/g, "<br>")}</p>`));
+      el.answer.disabled = true;
+      el.send.disabled = true;
     },
     speak(e) {
       append(bubble(e.agent, markdown(e.text)));
@@ -421,23 +423,18 @@
     thread(e) {
       if (seenThreads.has(e.agent)) return;
       seenThreads.add(e.agent);
+      append(chip(icon(e.agent), t("joins", { who: short(e.agent) }), true));
+    },
+    delegate(e) {
+      const key =
+        e.to === "trend" && e.again ? "del.trend_again" : `del.${e.to}`;
       append(
         chip(
-          icon(e.agent),
-          `${AGENTS[e.agent].short} rejoint la conversation`,
+          `${icon("santa")} ➜ ${icon(e.to)}`,
+          t(key, { n: e.round || 1 }),
           true,
         ),
       );
-    },
-    delegate(e) {
-      const texts = {
-        profiler: "Le Père Noël passe la parole au Profiler",
-        trend: e.again
-          ? "Le Père Noël renvoie les idées rejetées à Trend Hunter"
-          : "Le Père Noël passe la parole à Trend Hunter",
-        grinch: `Le Père Noël soumet les idées au Grinch (passage n°${e.round || 1})`,
-      };
-      append(chip(`${icon("santa")} ➜ ${icon(e.to)}`, texts[e.to], true));
     },
     reply(e) {
       if (e.agent === "grinch") {
@@ -452,13 +449,11 @@
       append(verdictCard(e));
     },
     tool(e) {
-      const label = /search/i.test(e.name)
-        ? "lance une recherche web"
-        : "consulte une page web";
+      const search = /search/i.test(e.name);
       append(
         chip(
-          /search/i.test(e.name) ? "🔍" : "📄",
-          `${AGENTS[e.agent].short} ${label}${e.count > 1 ? ` (n°${e.count})` : ""}`,
+          search ? "🔍" : "📄",
+          `${short(e.agent)} ${t(search ? "tool.search" : "tool.fetch")}${e.count > 1 ? ` (#${e.count})` : ""}`,
         ),
       );
     },
@@ -471,7 +466,8 @@
     final(e) {
       const card = ideasCard(e.markdown);
       append(card);
-      quote("santa", "Voici mes idées !");
+      quote("santa", t("quote_ideas"));
+      if (replayLeft > 0) return;
       window.setTimeout(() => card.focus({ preventScroll: true }), 50);
       card.scrollIntoView({
         block: "nearest",
@@ -498,7 +494,7 @@
       setElf("santa", "waiting");
       el.answer.disabled = false;
       el.send.disabled = false;
-      setStatus("À vous : répondez au Père Noël.");
+      setStatus(t("your_turn"));
       if (!replayLeft && document.activeElement !== el.answer)
         el.answer.focus({ preventScroll: false });
     },
@@ -508,43 +504,51 @@
       el.composer.hidden = true;
       el.restart.hidden = false;
       setStatus("");
-      if (e.finished) {
-        setStep(6);
-      } else {
-        append(
-          chip("🛑", endText(e.reason)),
-        );
-      }
+      if (e.finished) setStep(6);
+      else append(chip("🛑", endText(e.reason)));
       if (source) {
         source.close();
         source = null;
       }
-      window.setTimeout(() => {
-        if (!document.getElementById("ideas-card")) el.again.focus();
-      }, 80);
+      if (!replayLeft)
+        window.setTimeout(() => {
+          if (!document.getElementById("ideas-card")) el.again.focus();
+        }, 80);
     },
     error(e) {
-      showAlert(e.message);
+      showAlert(e.message, true);
     },
   };
 
   function endText(reason) {
-    if (END_TEXT[reason]) return END_TEXT[reason];
-    if (/^session_timeout_s/.test(reason || "")) {
-      const limit = config ? config.limits.session_timeout_s : "?";
-      return `Temps imparti écoulé : les lutins ont travaillé ${limit} s, la conversation est interrompue.`;
-    }
-    if (/^max_/.test(reason || "")) return `Limite atteinte (${reason.replace(/ exceeded$/, "")}) : la conversation est interrompue.`;
-    return `Conversation terminée (${reason}).`;
+    const known = [
+      "completed",
+      "user_quit",
+      "stopped_by_user",
+      "stream_ended",
+      "session_terminated",
+      "error",
+    ];
+    if (known.includes(reason)) return t(`end.${reason}`);
+    if (/^session_timeout_s/.test(reason || ""))
+      return t("end.timeout", {
+        n: config ? config.limits.session_timeout_s : "?",
+      });
+    if (/^max_/.test(reason || ""))
+      return t("end.limit", { x: reason.replace(/ exceeded$/, "") });
+    return t("end.other", { x: reason });
   }
 
-  function showAlert(message) {
+  /* Un message d'alerte vient soit du serveur (texte brut), soit de l'interface (clé traduisible). */
+  function showAlert(message, raw = false) {
+    alertKey = raw ? null : message;
     el.alert.hidden = false;
-    el.alert.textContent = `⚠️ ${message}`;
+    el.alert.textContent = `⚠️ ${raw ? message : t(message)}`;
   }
 
   function onEvent(message) {
     const e = JSON.parse(message.data);
+    received.push(e);
     if (replayLeft > 0 && --replayLeft === 0)
       el.log.setAttribute("aria-live", "polite");
     const fn = handlers[e.type];
@@ -559,7 +563,7 @@
     el.meters.hidden = true;
     el.typing.hidden = true;
     seenThreads = new Set();
-    for (const key of ["santa", "profiler", "trend"]) quote(key, "");
+    for (const key of ["santa", "profiler", "trend", "grinch"]) quote(key, "");
     setElf(null, "idle");
     setStep(0);
     el.answer.value = "";
@@ -577,43 +581,43 @@
   function openStream(replayCount = 0) {
     if (source) source.close();
     replayLeft = replayCount;
-    if (replayCount) el.log.setAttribute("aria-live", "off"); // pas d'annonce en rafale au rechargement
-    source = new EventSource("/api/events");
+    if (replayCount) el.log.setAttribute("aria-live", "off"); // pas de rafale d'annonces au rechargement
+    source = new EventSource(`/api/events?sid=${sid}`);
     source.onmessage = onEvent;
     source.onerror = () => {
-      if (source && source.readyState === EventSource.CLOSED)
-        showAlert("Connexion perdue avec l'atelier.");
+      if (source && source.readyState === EventSource.CLOSED) showAlert("lost");
     };
   }
 
   async function post(path, body) {
     const r = await fetch(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Session-Id": sid },
       body: JSON.stringify(body || {}),
     });
     if (!r.ok) {
-      let detail = `Erreur ${r.status}`;
+      let detail = t("http_error", { n: r.status });
       try {
         detail = (await r.json()).detail || detail;
       } catch (_) {
         /* corps non JSON */
       }
-      throw new Error(typeof detail === "string" ? detail : "Requête invalide");
+      throw new Error(typeof detail === "string" ? detail : t("invalid"));
     }
     return r.json();
   }
 
   async function startRun() {
     resetView();
+    received = [];
     showConversation();
     el.start.disabled = true;
-    setStatus("Ouverture de l'atelier…");
+    setStatus(t("opening"));
     try {
-      await post("/api/start");
+      await post("/api/start", { lang });
       openStream();
     } catch (err) {
-      showAlert(err.message);
+      showAlert(err.message, true);
       el.welcome.hidden = false;
       el.conversation.hidden = true;
       el.composer.hidden = true;
@@ -630,9 +634,9 @@
     try {
       await post("/api/answer", { text });
       el.answer.value = "";
-      setStatus("Message envoyé, les lutins réfléchissent…");
+      setStatus(t("sent"));
     } catch (err) {
-      showAlert(err.message);
+      showAlert(err.message, true);
       el.answer.disabled = false;
       el.send.disabled = false;
     }
@@ -640,11 +644,11 @@
 
   async function stopRun() {
     el.stop.disabled = true;
-    setStatus("Arrêt en cours…");
+    setStatus(t("stopping"));
     try {
       await post("/api/stop");
     } catch (err) {
-      showAlert(err.message);
+      showAlert(err.message, true);
     }
   }
 
@@ -689,6 +693,9 @@
       }
       raf = requestAnimationFrame(frame);
     };
+    const label = () => {
+      $("snow-state").textContent = t(on ? "on" : "off");
+    };
     const set = (value) => {
       on = value;
       cancelAnimationFrame(raf);
@@ -697,30 +704,80 @@
         resize();
         frame();
       }
-      const btn = $("snow-toggle");
-      btn.setAttribute("aria-pressed", String(on));
-      $("snow-state").textContent = on ? "activée" : "désactivée";
-      try {
-        localStorage.setItem("santa-snow", on ? "1" : "0");
-      } catch (_) {
-        /* stockage indisponible */
-      }
+      $("snow-toggle").setAttribute("aria-pressed", String(on));
+      label();
+      store("santa-snow", on ? "1" : "0");
     };
     document.addEventListener("visibilitychange", () => set(on));
     window.addEventListener("resize", () => {
       if (on) resize();
     });
-    let saved = null;
-    try {
-      saved = localStorage.getItem("santa-snow");
-    } catch (_) {
-      /* ignoré */
-    }
+    const saved = store("santa-snow");
     set(saved === null ? !reduceMotion.matches : saved === "1");
     $("snow-toggle").addEventListener("click", () => set(!on));
+    return { label };
   })();
 
+  /* ---------- Textes statiques, réglages et changement de langue ---------- */
+  function renderSettings() {
+    const dl = $("settings-list");
+    dl.replaceChildren();
+    if (!config) return;
+    const add = (k, v) => {
+      dl.appendChild(make("dt", "", esc(k)));
+      dl.appendChild(make("dd", "", esc(String(v))));
+    };
+    for (const [key, a] of Object.entries(config.agents))
+      add(t("set.model", { agent: name(key) }), a.model);
+    add(t("set.questions"), config.limits.max_profiler_questions);
+    add(t("set.searches"), config.limits.max_trend_searches);
+    add(t("set.rounds"), config.limits.max_grinch_rounds);
+    add(t("set.ideas"), config.output.num_ideas);
+    add(t("set.time"), `${config.limits.session_timeout_s} s`);
+    $("fact-questions").textContent = t("w.questions", {
+      n: config.limits.max_profiler_questions,
+    });
+    $("fact-time").textContent = t("w.time", {
+      n: config.limits.session_timeout_s,
+    });
+  }
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    for (const node of document.querySelectorAll("[data-i18n]"))
+      node.textContent = t(node.dataset.i18n);
+    for (const node of document.querySelectorAll("[data-i18n-aria]"))
+      node.setAttribute("aria-label", t(node.dataset.i18nAria));
+    document.title = t(config && config.demo ? "doc_title_demo" : "doc_title");
+    document
+      .querySelector('meta[name="description"]')
+      .setAttribute("content", t("description"));
+    for (const b of document.querySelectorAll(".lang__btn"))
+      b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+    snow.label();
+    renderSettings();
+    if (alertKey) showAlert(alertKey);
+  }
+
+  /* Re-rend le journal dans la nouvelle langue : on rejoue les événements déjà reçus. */
+  function setLang(next) {
+    if (next === lang || !LANGS.includes(next)) return;
+    lang = next;
+    store("santa-lang", lang);
+    applyLang();
+    const events = received;
+    resetView();
+    received = [];
+    if (!events.length) return;
+    showConversation();
+    replayLeft = events.length;
+    el.log.setAttribute("aria-live", "off");
+    for (const e of events) onEvent({ data: JSON.stringify(e) });
+  }
+
   /* ---------- Démarrage ---------- */
+  for (const b of document.querySelectorAll(".lang__btn"))
+    b.addEventListener("click", () => setLang(b.dataset.lang));
   el.start.addEventListener("click", startRun);
   el.again.addEventListener("click", startRun);
   el.stop.addEventListener("click", stopRun);
@@ -736,32 +793,23 @@
   });
 
   (async function init() {
+    applyLang();
     try {
       config = await (await fetch("/api/config")).json();
-      const dl = $("settings-list");
-      const add = (k, v) => {
-        dl.appendChild(make("dt", "", esc(k)));
-        dl.appendChild(make("dd", "", esc(String(v))));
-      };
-      for (const [key, a] of Object.entries(config.agents))
-        add(`Modèle ${AGENTS[key].name}`, a.model);
-      add("Questions max", config.limits.max_profiler_questions);
-      add("Recherches max", config.limits.max_trend_searches);
-      add("Passages devant le Grinch", config.limits.max_grinch_rounds);
-      add("Idées proposées", config.output.num_ideas);
-      add("Temps de travail max", `${config.limits.session_timeout_s} s`);
       $("demo-hint").hidden = !config.demo;
-      if (config.demo) document.title = "L'atelier du Père Noël (démo)";
+      applyLang();
 
-      const state = await (await fetch("/api/state")).json();
+      const state = await (
+        await fetch("/api/state", { headers: { "X-Session-Id": sid } })
+      ).json();
       if (state.events > 0) {
-        // rechargement de page : on rejoue la conversation en cours ou terminée
+        // rechargement de page : on rejoue la conversation de CET onglet, en cours ou terminée
         resetView();
         showConversation();
         openStream(state.events);
       }
     } catch (err) {
-      showAlert("Impossible de joindre l'atelier. Le serveur est-il lancé ?");
+      showAlert("unreachable");
     }
   })();
 })();
