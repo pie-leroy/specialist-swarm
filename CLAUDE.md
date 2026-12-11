@@ -30,6 +30,15 @@ SANTA_LIVE=1 .venv/Scripts/python.exe -m pytest tests/test_live.py   # real API:
 
 Grinch (`santa/config/prompts/grinch.md`): evaluator-optimizer loop. After Trend, Santa sends profile + candidates to the Grinch, who rules ACCEPTÉ/REJETÉ per candidate in a `<grinch_verdict>` block; Santa sends rejections back to Trend for replacements, at most `limits.max_grinch_rounds` times. The Grinch is verbose and in character on purpose: `session.RunState.handle` prints his `agent.thread_message_received` text in full (prefixed `  | `), straight from the event stream and not through Santa, and `grinch.md` keeps every round. `agent.thinking` events carry no thinking text (Managed Agents docs), so his visible "reflections" are written into his reply by the prompt. His toolset has `web_search`/`web_fetch` disabled (applied at agent creation only; `sync_agents` does not diff tools). `session.GRINCH_NAME` must equal `agents.DISPLAY_NAMES["grinch"]`.
 
+Web UI (`santa/web/`, FastAPI + SSE, single static page, local only on 127.0.0.1):
+
+```bash
+.venv/Scripts/python.exe -m santa.web --demo      # scripted conversation, no API key, no cost (default http://127.0.0.1:8765)
+.venv/Scripts/python.exe -m santa.web             # live run: agents are synced at the first "Commencer"
+```
+
+`session.run_session` takes optional `emit` (UI events) and `should_stop`; `santa/ui_events.py` maps raw API events to the small UI vocabulary documented in its docstring, and `santa/web/runner.py` runs the session in a thread and replays events after a page reload. Agent pixel-art icons are in `santa/web/static/img/` (sources in `images/santa_agents_pixel_art/`, only santa/profiler/trend are used). The page must keep a strict CSP (no inline script or style) and the WCAG 2.2 AA contrast of the palette in `style.css`.
+
 Deal Desk run order (each step reads the state files written by the previous ones):
 
 ```bash
