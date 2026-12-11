@@ -29,7 +29,7 @@ def types(events):
 def test_delegation_activates_helper_and_advances_step(setup):
     state, mapper = setup
     out = feed(state, mapper, NS(type="agent.thread_message_sent", id="1", content=[], to_agent_name="Profiler Elf"))
-    assert {"type": "delegate", "to": "profiler"} in out
+    assert {"type": "delegate", "to": "profiler", "again": False} in out
     assert {"type": "progress", "step": 2} in out
     assert {"type": "active", "agent": "profiler", "activity": "working"} in out
 
@@ -71,7 +71,7 @@ def test_final_message_becomes_final_event_without_marker(setup):
     state, mapper = setup
     out = feed(state, mapper, NS(type="agent.message", id="1", content=text("Mes 3 idées\nFIN_DE_RUN")))
     assert {"type": "final", "markdown": "Mes 3 idées"} in out
-    assert {"type": "progress", "step": 4} in out
+    assert {"type": "progress", "step": 5} in out
     assert "speak" not in types(out)
 
 
@@ -81,7 +81,7 @@ def test_duplicate_events_are_ignored_and_stats_emitted_on_change(setup):
     first = feed(state, mapper, event)
     again = mapper.map(event, state)
     assert again == []
-    assert {"type": "stats", "turns": 1, "searches": 0, "questions": 0} in first
+    assert {"type": "stats", "turns": 1, "searches": 0, "questions": 0, "rounds": 0} in first
 
 
 def test_user_sent_silent_for_kickoff(setup):
