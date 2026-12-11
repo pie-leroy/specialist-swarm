@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 
 from anthropic import Anthropic
@@ -22,6 +23,27 @@ def ensure_environment(client, path: Path = ENVIRONMENT_PATH) -> str:
     )
     path.write_text(environment.id, encoding="utf-8")
     return environment.id
+
+
+@dataclass(frozen=True)
+class Context:
+    """Everything a run needs: API client, agent ids, environment id, config."""
+
+    client: Anthropic
+    ids: dict[str, str]
+    environment_id: str
+    config: settings.RunConfig
+
+
+def bootstrap(config_path: Path | str = settings.DEFAULT_CONFIG_PATH, create_environment: bool = True) -> Context:
+    """Load config and key, sync the remote agents, make sure the environment exists."""
+    config = settings.load_config(config_path)
+    settings.load_api_key()
+    client = Anthropic(default_headers={"anthropic-beta": agents.BETA_HEADER})
+    print("Synchronisation des agents...")
+    ids = agents.sync_agents(client, config)
+    environment_id = ensure_environment(client) if create_environment else ""
+    return Context(client=client, ids=ids, environment_id=environment_id, config=config)
 
 
 def main(argv: list[str] | None = None) -> int:

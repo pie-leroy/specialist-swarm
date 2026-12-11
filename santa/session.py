@@ -165,7 +165,23 @@ def run_session(
     input_fn: Callable[[str], str] = input,
     print_fn: Callable[[str], None] = print,
     clock: Callable[[], float] = time.monotonic,
+    emit: Callable[[dict], None] | None = None,
+    should_stop: Callable[[], bool] | None = None,
 ) -> RunState:
+    """Drive one conversation.
+
+    `emit` receives UI events (see santa.ui_events) and `should_stop` lets a UI
+    cancel the run: it is polled for every incoming event and before each turn.
+    """
+    from santa.ui_events import UiMapper  # local import: ui_events imports this module
+
+    mapper = UiMapper()
+
+    def out(events: list[dict]) -> None:
+        if emit:
+            for ui_event in events:
+                emit(ui_event)
+
     state = RunState(config=config)
     started = clock()
     session = client.beta.sessions.create(
@@ -174,22 +190,32 @@ def run_session(
     (run_dir / "session_id.txt").write_text(session.id, encoding="utf-8")
 
     next_message = "Bonjour Père Noël !"
+    silent = True  # the kickoff message is not a user utterance
+    out(mapper.start())
     log = (run_dir / "events.jsonl").open("a", encoding="utf-8")
     try:
         while state.stop_reason is None:
+            if should_stop and should_stop():
+                state.stop_reason = "stopped_by_user"
+                break
             waiting_for_user = False
             with client.beta.sessions.events.stream(session.id) as stream:
                 client.beta.sessions.events.send(
                     session.id,
                     events=[{"type": "user.message", "content": [{"type": "text", "text": next_message}]}],
                 )
+                out(mapper.user_sent(next_message, silent=silent))
+                silent = False
                 for event in stream:
                     log.write(json.dumps(_dump(event), ensure_ascii=False, default=str) + "\n")
                     log.flush()
                     for line in state.handle(event):
                         print_fn(line)
+                    out(mapper.map(event, state))
 
                     reason = state.limit_hit()
+                    if reason is None and should_stop and should_stop():
+                        reason = "stopped_by_user"
                     if reason is None and clock() - started > config.limits.session_timeout_s:
                         reason = f"session_timeout_s ({config.limits.session_timeout_s}) exceeded"
                     if reason:
@@ -211,6 +237,7 @@ def run_session(
                         break
 
             if state.stop_reason is None and waiting_for_user:
+                out(mapper.waiting())
                 answer = input_fn("\nVous > ").strip()
                 if answer.lower() in QUIT_WORDS:
                     state.stop_reason = "user_quit"
@@ -221,4 +248,5 @@ def run_session(
     finally:
         log.close()
         _persist(run_dir, state)
+        out(mapper.end(state.stop_reason, state.finished))
     return state
