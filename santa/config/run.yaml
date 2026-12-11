@@ -1,0 +1,26 @@
+# Persisted, editable configuration of a Santa run.
+# A copy is written to runs/<timestamp>/config.snapshot.yaml at each run.
+# Unknown keys are rejected on load (typo protection).
+
+agents:
+  santa:
+    model: claude-sonnet-4-6
+    prompt_file: prompts/santa.md
+  profiler:
+    model: claude-sonnet-4-6
+    prompt_file: prompts/profiler.md
+  trend:
+    model: claude-sonnet-4-6
+    prompt_file: prompts/trend.md
+
+limits:
+  max_profiler_questions: 6   # questions the Profiler may ask the user
+  max_total_turns: 40         # agent messages + tool calls before the run is interrupted
+  max_trend_searches: 8       # web searches Trend may issue
+  session_timeout_s: 900      # wall-clock cap for one run
+
+output:
+  num_ideas: 3
+
+persistence:
+  runs_dir: runs
