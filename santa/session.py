@@ -184,6 +184,13 @@ def run_session(
 
     state = RunState(config=config)
     started = clock()
+    waited = 0.0  # time spent waiting for the user: it does not count against session_timeout_s
+    last_second = -1
+
+    def worked() -> float:
+        """Seconds the agents have been working (user think/typing time excluded)."""
+        return clock() - started - waited
+
     session = client.beta.sessions.create(
         agent=santa_id, environment_id=environment_id, title="Santa's AI Workshop"
     )
@@ -216,7 +223,11 @@ def run_session(
                     reason = state.limit_hit()
                     if reason is None and should_stop and should_stop():
                         reason = "stopped_by_user"
-                    if reason is None and clock() - started > config.limits.session_timeout_s:
+                    elapsed = int(worked())
+                    if elapsed != last_second:
+                        last_second = elapsed
+                        out([{"type": "clock", "elapsed": elapsed, "limit": config.limits.session_timeout_s}])
+                    if reason is None and worked() > config.limits.session_timeout_s:
                         reason = f"session_timeout_s ({config.limits.session_timeout_s}) exceeded"
                     if reason:
                         state.stop_reason = reason
@@ -238,7 +249,9 @@ def run_session(
 
             if state.stop_reason is None and waiting_for_user:
                 out(mapper.waiting())
+                asked_at = clock()
                 answer = input_fn("\nVous > ").strip()
+                waited += clock() - asked_at
                 if answer.lower() in QUIT_WORDS:
                     state.stop_reason = "user_quit"
                 else:

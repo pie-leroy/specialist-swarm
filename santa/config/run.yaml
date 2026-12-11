@@ -17,11 +17,12 @@ agents:
     prompt_file: prompts/grinch.md
 
 limits:
-  max_profiler_questions: 6   # questions the Profiler may ask the user
-  max_total_turns: 60         # agent messages + tool calls before the run is interrupted
-  max_trend_searches: 8       # web searches Trend may issue, all rounds included
-  max_grinch_rounds: 2        # critiques by the Grinch (1 = review only, 2 = review + one revision)
-  session_timeout_s: 1200     # wall-clock cap for one run
+  # Tuned so the whole exchange stays under ~90 s of agent work.
+  max_profiler_questions: 3   # questions the Profiler may ask the user
+  max_total_turns: 30         # agent messages + tool calls before the run is interrupted
+  max_trend_searches: 3       # web searches Trend may issue, all rounds included
+  max_grinch_rounds: 1        # critiques by the Grinch (1 = review only, 2 = review + one revision)
+  session_timeout_s: 90       # seconds of agent work (time spent waiting for the user is not counted)
 
 output:
   num_ideas: 3
