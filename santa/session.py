@@ -8,8 +8,12 @@ stream replays history.
 Artefacts written to the run folder:
   events.jsonl     every event received
   profile.md       the <profile> block produced by the Profiler
+  grinch.md        every critique of the Grinch, in full, one section per round
   propositions.md  Santa's final answer (the message that ends with FIN_DE_RUN)
   result.json      stop reason and counters
+
+The Grinch's replies are printed in full as they arrive (straight from the event
+stream, not through Santa), so the user reads his remarks and reasoning unfiltered.
 """
 
 from __future__ import annotations
@@ -27,11 +31,17 @@ PROFILE_RE = re.compile(r"<profile>(.*?)</profile>", re.DOTALL)
 END_MARKER = "FIN_DE_RUN"
 QUESTION_PREFIX = "QUESTION:"
 PROFILER_NAME = "Profiler Elf"
+GRINCH_NAME = "The Grinch"
 QUIT_WORDS = {"", "q", "quit", "exit", "quitter"}
 
 
 def _text(content: list[Any] | None) -> str:
     return "".join(getattr(b, "text", "") for b in content or [] if getattr(b, "type", None) == "text")
+
+
+def _quote(who: str, text: str) -> list[str]:
+    """Display lines for a full agent message: a header, then the text prefixed with `|` (ASCII only, safe on cp1252 consoles)."""
+    return [f"  [{who} -> Santa]", *(f"  | {line}" if line else "  |" for line in text.splitlines())]
 
 
 def extract_profile(text: str) -> str | None:
@@ -47,6 +57,8 @@ class RunState:
     turns: int = 0
     searches: int = 0
     profiler_questions: int = 0
+    grinch_rounds: int = 0
+    grinch_notes: list[str] = field(default_factory=list)
     profile: str | None = None
     propositions: str | None = None
     stop_reason: str | None = None
@@ -64,6 +76,8 @@ class RunState:
             return f"max_trend_searches ({limits.max_trend_searches}) exceeded"
         if self.profiler_questions > limits.max_profiler_questions:
             return f"max_profiler_questions ({limits.max_profiler_questions}) exceeded"
+        if self.grinch_rounds > limits.max_grinch_rounds:
+            return f"max_grinch_rounds ({limits.max_grinch_rounds}) exceeded"
         return None
 
     def handle(self, event: Any) -> list[str]:
@@ -93,7 +107,12 @@ class RunState:
         elif etype == "agent.thread_message_received":
             text = _text(event.content)
             who = event.from_agent_name or "?"
-            shown.append(f"  [{who} -> Santa]")
+            if who == GRINCH_NAME and text:
+                self.grinch_rounds += 1
+                self.grinch_notes.append(text)
+                shown.extend(_quote(who, text))
+            else:
+                shown.append(f"  [{who} -> Santa]")
             if who == PROFILER_NAME:
                 if QUESTION_PREFIX in text:
                     self.profiler_questions += 1
@@ -122,11 +141,16 @@ def _persist(run_dir: Path, state: RunState) -> None:
         (run_dir / "profile.md").write_text(state.profile + "\n", encoding="utf-8")
     if state.propositions:
         (run_dir / "propositions.md").write_text(state.propositions + "\n", encoding="utf-8")
+    if state.grinch_notes:
+        sections = [f"## Tour {i}\n\n{note.strip()}" for i, note in enumerate(state.grinch_notes, 1)]
+        body = "# Les remarques du Grinch\n\n" + "\n\n".join(sections) + "\n"
+        (run_dir / "grinch.md").write_text(body, encoding="utf-8")
     result = {
         "stop_reason": state.stop_reason,
         "turns": state.turns,
         "searches": state.searches,
         "profiler_questions": state.profiler_questions,
+        "grinch_rounds": state.grinch_rounds,
         "finished": state.finished,
     }
     (run_dir / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")

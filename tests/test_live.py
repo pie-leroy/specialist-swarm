@@ -1,7 +1,7 @@
 """End-to-end smoke test against the real API. Skipped unless SANTA_LIVE=1.
 
-Creates/updates the three agents, runs one scripted conversation, and checks
-that a profile and three ideas were produced. It spends API credits.
+Creates/updates the four agents, runs one scripted conversation, and checks
+that a profile, the Grinch's remarks and three ideas were produced. It spends API credits.
 """
 
 import os
@@ -36,4 +36,5 @@ def test_full_run_live(tmp_path):
     )
     assert state.finished, state.stop_reason
     assert (tmp_path / "profile.md").exists()
+    assert (tmp_path / "grinch.md").read_text(encoding="utf-8").strip()
     assert (tmp_path / "propositions.md").read_text(encoding="utf-8").strip()
