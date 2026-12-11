@@ -1,0 +1,18 @@
+# Secrets and local state
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Remote resource ids written by the scripts
+.specialist_ids.json
+.coordinator_id
+.environment_id
+.skill_ids.json
+.last_session_id
+.santa_ids.json
+
+# Run artefacts
+outputs/
+runs/
