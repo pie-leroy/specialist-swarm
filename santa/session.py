@@ -1,0 +1,200 @@
+"""Run one Santa conversation: stream events, relay questions, enforce limits, persist artefacts.
+
+Flow per user turn: open the event stream, send the user message, read events
+until the session goes idle with `end_turn` (Santa is waiting for the user),
+then ask the user and loop. Events are de-duplicated by id in case a new
+stream replays history.
+
+Artefacts written to the run folder:
+  events.jsonl     every event received
+  profile.md       the <profile> block produced by the Profiler
+  propositions.md  Santa's final answer (the message that ends with FIN_DE_RUN)
+  result.json      stop reason and counters
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from santa.settings import RunConfig
+
+PROFILE_RE = re.compile(r"<profile>(.*?)</profile>", re.DOTALL)
+END_MARKER = "FIN_DE_RUN"
+QUESTION_PREFIX = "QUESTION:"
+PROFILER_NAME = "Profiler Elf"
+QUIT_WORDS = {"", "q", "quit", "exit", "quitter"}
+
+
+def _text(content: list[Any] | None) -> str:
+    return "".join(getattr(b, "text", "") for b in content or [] if getattr(b, "type", None) == "text")
+
+
+def extract_profile(text: str) -> str | None:
+    match = PROFILE_RE.search(text)
+    return match.group(1).strip() if match else None
+
+
+@dataclass
+class RunState:
+    """Pure bookkeeping: counters, limits and extracted artefacts. No I/O."""
+
+    config: RunConfig
+    turns: int = 0
+    searches: int = 0
+    profiler_questions: int = 0
+    profile: str | None = None
+    propositions: str | None = None
+    stop_reason: str | None = None
+    seen: set[str] = field(default_factory=set)
+
+    @property
+    def finished(self) -> bool:
+        return self.propositions is not None
+
+    def limit_hit(self) -> str | None:
+        limits = self.config.limits
+        if self.turns > limits.max_total_turns:
+            return f"max_total_turns ({limits.max_total_turns}) exceeded"
+        if self.searches > limits.max_trend_searches:
+            return f"max_trend_searches ({limits.max_trend_searches}) exceeded"
+        if self.profiler_questions > limits.max_profiler_questions:
+            return f"max_profiler_questions ({limits.max_profiler_questions}) exceeded"
+        return None
+
+    def handle(self, event: Any) -> list[str]:
+        """Update state from one event. Returns lines to display to the user."""
+        event_id = getattr(event, "id", None)
+        if event_id is not None:
+            if event_id in self.seen:
+                return []
+            self.seen.add(event_id)
+
+        etype = event.type
+        shown: list[str] = []
+        if etype == "agent.message":
+            self.turns += 1
+            text = _text(event.content)
+            if text:
+                shown.append(text)
+            self._scan_final_text(text)
+        elif etype == "agent.tool_use":
+            self.turns += 1
+            if "search" in event.name.lower():
+                self.searches += 1
+            shown.append(f"  [outil: {event.name}]")
+        elif etype == "agent.thread_message_sent":
+            self.turns += 1
+            shown.append(f"  [Santa -> {event.to_agent_name or '?'}]")
+        elif etype == "agent.thread_message_received":
+            text = _text(event.content)
+            who = event.from_agent_name or "?"
+            shown.append(f"  [{who} -> Santa]")
+            if who == PROFILER_NAME:
+                if QUESTION_PREFIX in text:
+                    self.profiler_questions += 1
+                profile = extract_profile(text)
+                if profile:
+                    self.profile = profile
+        elif etype == "session.thread_created":
+            shown.append(f"  [lutin appelé : {event.agent_name}]")
+        return shown
+
+    def _scan_final_text(self, text: str) -> None:
+        if self.profile is None:
+            profile = extract_profile(text)
+            if profile:  # fallback when the Profiler's own reply was not seen
+                self.profile = profile
+        if END_MARKER in text:
+            self.propositions = text.replace(END_MARKER, "").strip()
+
+
+def _dump(event: Any) -> dict:
+    return event.model_dump(mode="json") if hasattr(event, "model_dump") else {"type": event.type}
+
+
+def _persist(run_dir: Path, state: RunState) -> None:
+    if state.profile:
+        (run_dir / "profile.md").write_text(state.profile + "\n", encoding="utf-8")
+    if state.propositions:
+        (run_dir / "propositions.md").write_text(state.propositions + "\n", encoding="utf-8")
+    result = {
+        "stop_reason": state.stop_reason,
+        "turns": state.turns,
+        "searches": state.searches,
+        "profiler_questions": state.profiler_questions,
+        "finished": state.finished,
+    }
+    (run_dir / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+
+
+def run_session(
+    client: Any,
+    santa_id: str,
+    environment_id: str,
+    config: RunConfig,
+    run_dir: Path,
+    input_fn: Callable[[str], str] = input,
+    print_fn: Callable[[str], None] = print,
+    clock: Callable[[], float] = time.monotonic,
+) -> RunState:
+    state = RunState(config=config)
+    started = clock()
+    session = client.beta.sessions.create(
+        agent=santa_id, environment_id=environment_id, title="Santa's AI Workshop"
+    )
+    (run_dir / "session_id.txt").write_text(session.id, encoding="utf-8")
+
+    next_message = "Bonjour Père Noël !"
+    log = (run_dir / "events.jsonl").open("a", encoding="utf-8")
+    try:
+        while state.stop_reason is None:
+            waiting_for_user = False
+            with client.beta.sessions.events.stream(session.id) as stream:
+                client.beta.sessions.events.send(
+                    session.id,
+                    events=[{"type": "user.message", "content": [{"type": "text", "text": next_message}]}],
+                )
+                for event in stream:
+                    log.write(json.dumps(_dump(event), ensure_ascii=False, default=str) + "\n")
+                    log.flush()
+                    for line in state.handle(event):
+                        print_fn(line)
+
+                    reason = state.limit_hit()
+                    if reason is None and clock() - started > config.limits.session_timeout_s:
+                        reason = f"session_timeout_s ({config.limits.session_timeout_s}) exceeded"
+                    if reason:
+                        state.stop_reason = reason
+                        client.beta.sessions.events.send(session.id, events=[{"type": "user.interrupt"}])
+                        break
+
+                    if event.type == "session.status_terminated":
+                        state.stop_reason = "session_terminated"
+                        break
+                    if event.type == "session.status_idle":
+                        stop_type = getattr(event.stop_reason, "type", None)
+                        if state.finished:
+                            state.stop_reason = "completed"
+                        elif stop_type == "end_turn":
+                            waiting_for_user = True
+                        else:
+                            state.stop_reason = f"idle:{stop_type}"
+                        break
+
+            if state.stop_reason is None and waiting_for_user:
+                answer = input_fn("\nVous > ").strip()
+                if answer.lower() in QUIT_WORDS:
+                    state.stop_reason = "user_quit"
+                else:
+                    next_message = answer
+            elif state.stop_reason is None:
+                state.stop_reason = "stream_ended"
+    finally:
+        log.close()
+        _persist(run_dir, state)
+    return state
