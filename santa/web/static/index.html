@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>L'atelier du Père Noël</title>
+    <meta
+      name="description"
+      content="Trois lutins IA cherchent le cadeau idéal : Santa, le Profiler et Trend Hunter."
+    />
+    <meta name="color-scheme" content="light" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#conversation">Aller à la conversation</a>
+
+    <header class="hero" role="banner">
+      <canvas id="snow" aria-hidden="true"></canvas>
+      <div class="hero__inner">
+        <p class="hero__garland" aria-hidden="true">
+          🎄 ⭐ 🎁 ❄️ 🔔 🦌 ❄️ 🎁 ⭐ 🎄
+        </p>
+        <h1>L'atelier du Père Noël</h1>
+        <p class="hero__tagline">
+          Trois lutins cherchent le cadeau idéal, pendant que vous suivez la
+          conversation.
+        </p>
+        <div class="hero__tools">
+          <p class="badge">
+            <span aria-hidden="true">🤖</span> Santa, le Profiler et Trend
+            Hunter sont des assistants IA.
+          </p>
+          <button
+            type="button"
+            id="snow-toggle"
+            class="btn btn--ghost"
+            aria-pressed="true"
+          >
+            <span aria-hidden="true">❄️</span> Neige :
+            <span id="snow-state">activée</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="atelier" aria-labelledby="atelier-title">
+        <h2 id="atelier-title" class="section-title">
+          <span aria-hidden="true">🏡</span> Dans l'atelier
+        </h2>
+        <ul class="elves" id="elves">
+          <li class="elf" id="elf-santa" data-agent="santa">
+            <div class="elf__avatar" aria-hidden="true"><img class="pixel" src="/static/img/santa.png" alt="" width="64" height="64"></div>
+            <div class="elf__body">
+              <h3 class="elf__name">Père Noël</h3>
+              <p class="elf__role">Orchestrateur</p>
+              <p class="elf__state">
+                <span class="dot" aria-hidden="true"></span
+                ><span class="elf__state-text">Au repos</span>
+              </p>
+              <p class="elf__quote" aria-hidden="true"></p>
+            </div>
+          </li>
+          <li class="elf" id="elf-profiler" data-agent="profiler">
+            <div class="elf__avatar" aria-hidden="true"><img class="pixel" src="/static/img/profiler.png" alt="" width="64" height="64"></div>
+            <div class="elf__body">
+              <h3 class="elf__name">Profiler</h3>
+              <p class="elf__role">Dresse le profil du destinataire</p>
+              <p class="elf__state">
+                <span class="dot" aria-hidden="true"></span
+                ><span class="elf__state-text">Au repos</span>
+              </p>
+              <p class="elf__quote" aria-hidden="true"></p>
+            </div>
+          </li>
+          <li class="elf" id="elf-trend" data-agent="trend">
+            <div class="elf__avatar" aria-hidden="true"><img class="pixel" src="/static/img/trend.png" alt="" width="64" height="64"></div>
+            <div class="elf__body">
+              <h3 class="elf__name">Trend Hunter</h3>
+              <p class="elf__role">Cherche des idées sur le web</p>
+              <p class="elf__state">
+                <span class="dot" aria-hidden="true"></span
+                ><span class="elf__state-text">Au repos</span>
+              </p>
+              <p class="elf__quote" aria-hidden="true"></p>
+            </div>
+          </li>
+        </ul>
+
+        <section
+          class="meters"
+          aria-labelledby="meters-title"
+          id="meters"
+          hidden
+        >
+          <h3 id="meters-title" class="section-sub">Activité de l'atelier</h3>
+          <ul>
+            <li>
+              <span>Tours de parole</span><span id="m-turns-txt">0 / 0</span
+              ><progress
+                id="m-turns"
+                value="0"
+                max="1"
+                aria-labelledby="meters-title"
+              ></progress>
+            </li>
+            <li>
+              <span>Questions posées</span
+              ><span id="m-questions-txt">0 / 0</span
+              ><progress
+                id="m-questions"
+                value="0"
+                max="1"
+                aria-labelledby="meters-title"
+              ></progress>
+            </li>
+            <li>
+              <span>Recherches web</span><span id="m-searches-txt">0 / 0</span
+              ><progress
+                id="m-searches"
+                value="0"
+                max="1"
+                aria-labelledby="meters-title"
+              ></progress>
+            </li>
+          </ul>
+        </section>
+
+        <details class="settings">
+          <summary>⚙️ Réglages de l'atelier</summary>
+          <dl id="settings-list"></dl>
+          <p class="hint">
+            À modifier dans <code>santa/config/run.yaml</code>, puis relancer
+            une conversation.
+          </p>
+        </details>
+      </aside>
+
+      <main class="stage" id="main">
+        <ol class="steps" id="steps" aria-label="Progression">
+          <li data-step="1">
+            <span class="steps__icon" aria-hidden="true">👋</span
+            ><span class="steps__label">Accueil</span>
+          </li>
+          <li data-step="2">
+            <span class="steps__icon" aria-hidden="true">📝</span
+            ><span class="steps__label">Profil</span>
+          </li>
+          <li data-step="3">
+            <span class="steps__icon" aria-hidden="true">🔍</span
+            ><span class="steps__label">Recherche</span>
+          </li>
+          <li data-step="4">
+            <span class="steps__icon" aria-hidden="true">🎁</span
+            ><span class="steps__label">Idées</span>
+          </li>
+        </ol>
+
+        <div id="alert" class="alert" role="alert" hidden></div>
+
+        <section id="welcome" class="welcome" aria-labelledby="welcome-title">
+          <div class="welcome__crew" aria-hidden="true"><img class="pixel" src="/static/img/profiler.png" alt="" width="96" height="96"><img class="pixel pixel--lead" src="/static/img/santa.png" alt="" width="128" height="128"><img class="pixel" src="/static/img/trend.png" alt="" width="96" height="96"></div>
+          <h2 id="welcome-title">Un cadeau à trouver ?</h2>
+          <p>
+            Le Père Noël vous accueille, le Profiler vous pose quelques
+            questions sur la personne à gâter, puis Trend Hunter explore le web.
+            Vous recevez trois idées justifiées.
+          </p>
+          <ul class="welcome__facts">
+            <li><span aria-hidden="true">💬</span> 3 à 6 questions</li>
+            <li><span aria-hidden="true">⏱️</span> Environ 3 minutes</li>
+            <li>
+              <span aria-hidden="true">🛑</span> Vous pouvez arrêter à tout
+              moment
+            </li>
+          </ul>
+          <button type="button" id="start" class="btn btn--primary">
+            Commencer <span aria-hidden="true">🎄</span>
+          </button>
+          <p class="hint" id="demo-hint" hidden>
+            Mode démo : la conversation est scriptée, aucun appel n'est fait à
+            l'API.
+          </p>
+        </section>
+
+        <section
+          id="conversation"
+          class="conversation"
+          aria-labelledby="conv-title"
+          hidden
+        >
+          <h2 id="conv-title" class="sr-only">Conversation</h2>
+          <div
+            id="log"
+            class="log"
+            role="log"
+            aria-label="Historique de la conversation"
+            tabindex="0"
+          ></div>
+          <div id="typing" class="typing" aria-hidden="true" hidden>
+            <span class="typing__avatar"></span>
+            <span class="typing__text"></span>
+            <span class="typing__dots"><i></i><i></i><i></i></span>
+          </div>
+        </section>
+
+        <form id="composer" class="composer" autocomplete="off" hidden>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+          <label for="answer" class="composer__label"
+            >Votre réponse au Père Noël</label
+          >
+          <div class="composer__row">
+            <textarea
+              id="answer"
+              rows="2"
+              maxlength="2000"
+              aria-describedby="answer-hint"
+              disabled
+            ></textarea>
+            <button type="submit" id="send" class="btn btn--primary" disabled>
+              Envoyer <span aria-hidden="true">🎁</span>
+            </button>
+            <button type="button" id="stop" class="btn btn--danger">
+              Arrêter <span aria-hidden="true">🛑</span>
+            </button>
+          </div>
+          <p id="answer-hint" class="hint">
+            Entrée pour envoyer, Maj+Entrée pour un retour à la ligne.
+          </p>
+        </form>
+
+        <div id="restart" class="restart" hidden>
+          <button type="button" id="again" class="btn btn--primary">
+            Chercher un autre cadeau <span aria-hidden="true">🎁</span>
+          </button>
+        </div>
+      </main>
+    </div>
+
+    <footer class="footer">
+      <p>
+        Les propositions sont générées par des assistants IA à partir de
+        recherches web : vérifiez les prix et la disponibilité avant d'acheter.
+      </p>
+      <p class="footer__garland" aria-hidden="true">🎄 🎅 🎄</p>
+    </footer>
+
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>
